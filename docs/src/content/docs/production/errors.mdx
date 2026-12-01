@@ -9,7 +9,7 @@ The SDK throws `page.poli.sdk.exception.PoliPageException`, or a subclass from i
 
 You can catch the SDK's exceptions in your own code. These are the categories you usually tell apart:
 
-- **Auth.** `PoliPageAuthException` (HTTP 401 or 403). An invalid or missing API key (`INVALID_API_KEY`, `MISSING_API_KEY`), a protected environment (`ENVIRONMENT_PROTECTED`), or an organization in payment grace (`ORGANIZATION_PAYMENT_GRACE`).
+- **Auth.** `PoliPageAuthException` (HTTP 401 or 403). An invalid, expired or missing API key (`INVALID_API_KEY`, `API_KEY_EXPIRED`, `MISSING_API_KEY`), a project outside the key's scope (`PROJECT_OUT_OF_SCOPE`), a protected environment (`ENVIRONMENT_PROTECTED`), or an organization in payment grace (`ORGANIZATION_PAYMENT_GRACE`).
 - **Rate limit.** `PoliPageRateLimitException` (HTTP 429). Back off for `retryAfter()`.
 - **Request rejected.** `PoliPageValidationException` (400 or 422), `PoliPageNotFoundException` (404, for example `TEMPLATE_NOT_FOUND` or `PROJECT_NOT_IN_ENVIRONMENT`), and `PoliPageGoneException` (410 `DOCUMENT_GONE`). Template, data or document lifecycle errors.
 - **Network or transport.** `PoliPageNetworkException`, with no HTTP status. A connection failure, DNS, TLS or a timeout.
