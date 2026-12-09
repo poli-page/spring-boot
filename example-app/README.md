@@ -37,6 +37,8 @@ Open the URL in a browser. You'll get an interactive dashboard with one button p
 8. **Delete** — `DELETE /documents/{id}` returns 204
 9. **Error surface** — `GET /errors/not-found` renders `getting-started` with template `does-not-exist` and data `{}`, and answers `404` with the typed exception JSON: `code` (`TEMPLATE_NOT_FOUND`), `status`, `message` and `requestId`
 
+The MVC app's render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`, `POST /documents`) take the optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo` (`/render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload). `GET /documents/{id}/thumbnails` takes the optional `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`, default `png`) and answers `400` with a JSON body for any other value. `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts.
+
 ## Render-to-file demo (step 3)
 
 The `RenderToFileRunner` (`ApplicationRunner`) writes a PDF on startup when the app is launched with `--render-to-file=PATH`:
