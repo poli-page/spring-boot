@@ -33,7 +33,8 @@ public class RenderController {
       @Value("${example.output-file:}") String outputFile) {
     this.client = client;
     this.responses = responses;
-    this.outputPath = outputFile.isBlank() ? outputPath(Path.of("")) : Path.of(outputFile);
+    this.outputPath =
+        outputFile.isBlank() ? outputPath(Path.of("")) : Path.of(outputFile).toAbsolutePath();
   }
 
   @GetMapping("/pdf")
@@ -92,6 +93,6 @@ public class RenderController {
     return root.resolve("example-app").resolve("output").resolve("welcome.pdf");
   }
 
-  /** Response payload for {@link #file()}. Serialized by Jackson as camelCase JSON. */
+  /** Response payload for {@link #file(String, String, String)}. Serialized by Jackson as camelCase JSON. */
   public record RenderFileResult(String path, long sizeBytes) {}
 }
