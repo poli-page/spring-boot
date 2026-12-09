@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static page.poli.sdk.spring.TestKeys.SANDBOX_KEY;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.jayway.jsonpath.JsonPath;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterAll;
@@ -105,6 +106,40 @@ class DemoTest {
             .withRequestBody(equalToJson(renderBody(project, template, name), false, true)));
   }
 
+  @ParameterizedTest(name = "POST {0} sends {1}/{2}/{3}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          /documents    | getting-started | welcome | SDK Demo
+          /documents?project=other&template=invoice&name=Grace | other | invoice | Grace
+          /render/file  | getting-started | welcome | SDK Demo
+          /render/file?project=other&template=invoice&name=Grace | other | invoice | Grace
+          """)
+  void postRoutesSendTheQueryToTheSdk(String path, String project, String template, String name)
+      throws Exception {
+    stubRender();
+
+    ResponseEntity<String> response = rest.postForEntity(path, null, String.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    api.verify(
+        1,
+        postRequestedFor(urlPathEqualTo("/v1/render"))
+            .withRequestBody(equalToJson(renderBody(project, template, name), false, true)));
+    if (path.startsWith("/render/file")) {
+      String reported = JsonPath.read(response.getBody(), "$.path");
+      Path written = Path.of(reported);
+      try {
+        assertThat(written).endsWith(Path.of("example-app", "output", "welcome.pdf"));
+        assertThat(written).hasContent("%PDF-1.7");
+      } finally {
+        Files.deleteIfExists(written);
+        Files.deleteIfExists(written.getParent());
+      }
+    }
+  }
+
   @Test
   void unknownTemplateAnswersTheTemplateNotFoundPayload() throws Exception {
     api.stubFor(
@@ -166,10 +201,7 @@ class DemoTest {
         1,
         postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails"))
             .withRequestBody(matchingJsonPath("$.thumbnails.width", equalTo(String.valueOf(width))))
-            .withRequestBody(
-                matchingJsonPath(
-                    "$.thumbnails.format",
-                    equalTo(format))));
+            .withRequestBody(matchingJsonPath("$.thumbnails.format", equalTo(format))));
   }
 
   @ParameterizedTest(name = "{0} answers 400 naming {1}")
@@ -202,5 +234,11 @@ class DemoTest {
 
     assertThat(RenderController.outputPath(module))
         .isEqualTo(root.resolve("example-app").resolve("output").resolve("welcome.pdf"));
+  }
+
+  @Test
+  void outputPathFallsBackToTheWorkingDirectoryWithoutAProjectRoot(@TempDir Path directory) {
+    assertThat(RenderController.outputPath(directory))
+        .isEqualTo(directory.resolve("example-app").resolve("output").resolve("welcome.pdf"));
   }
 }

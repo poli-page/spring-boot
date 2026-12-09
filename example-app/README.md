@@ -7,7 +7,7 @@ Two runnable Spring Boot apps that demonstrate every Poli Page SDK method throug
 | [`mvc/`](mvc/) | Spring MVC (servlet) | `8080` | `./gradlew :example-app:mvc:bootRun` |
 | [`webflux/`](webflux/) | Spring WebFlux (reactive) | `8081` | `./gradlew :example-app:webflux:bootRun` |
 
-Both expose the same surface — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up.
+Both expose the same routes — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. The query parameters described below are taken by the MVC app only; the WebFlux app does not take them yet.
 
 ## Prerequisites
 
@@ -70,6 +70,6 @@ curl -s http://localhost:8080/errors/not-found | jq           # 404 TEMPLATE_NOT
 
 ## What's not here (and why)
 
-- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API and runs the API contract's `impl` cases (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)).
+- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API and runs the API contract's `impl` cases (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)). The MVC app also tests its query parameters (`DemoTest`).
 - **No deployment manifest** (Dockerfile, Kubernetes YAML): the example is meant for local exploration.
 - **No security**: the endpoints are wide open — production apps would gate them behind their normal auth layer.
