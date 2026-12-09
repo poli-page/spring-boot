@@ -39,7 +39,7 @@ Open the URL in a browser. You'll get an interactive dashboard with one button p
 
 ## WebFlux query parameters
 
-The WebFlux app's render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`) take three optional query parameters:
+The WebFlux app's render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`) and `POST /documents` take three optional query parameters:
 
 | Parameter | Default |
 |---|---|

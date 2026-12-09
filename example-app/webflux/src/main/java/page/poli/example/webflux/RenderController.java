@@ -76,8 +76,8 @@ public class RenderController {
 
   /**
    * The demo's output file, {@code example-app/output/welcome.pdf} under the project root: {@code
-   * bootRun} runs from the module folder, so a path relative to the working directory would land
-   * in {@code example-app/webflux/example-app/output}. The root is the nearest folder, from {@code
+   * bootRun} runs from the module folder, so a path relative to the working directory would land in
+   * {@code example-app/webflux/example-app/output}. The root is the nearest folder, from {@code
    * workingDirectory} up, holding {@code settings.gradle.kts}; without one, {@code
    * workingDirectory} itself.
    */
@@ -93,6 +93,9 @@ public class RenderController {
     return root.resolve("example-app").resolve("output").resolve("welcome.pdf");
   }
 
-  /** Response payload for {@link #file(String, String, String)}. Serialized by Jackson as camelCase JSON. */
+  /**
+   * Response payload for {@link #file(String, String, String)}. Serialized by Jackson as camelCase
+   * JSON.
+   */
   public record RenderFileResult(String path, long sizeBytes) {}
 }
