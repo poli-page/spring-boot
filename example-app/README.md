@@ -7,7 +7,7 @@ Two runnable Spring Boot apps that demonstrate every Poli Page SDK method throug
 | [`mvc/`](mvc/) | Spring MVC (servlet) | `8080` | `./gradlew :example-app:mvc:bootRun` |
 | [`webflux/`](webflux/) | Spring WebFlux (reactive) | `8081` | `./gradlew :example-app:webflux:bootRun` |
 
-Both expose the same surface — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up.
+Both expose the same routes — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. The query parameters described under [WebFlux query parameters](#webflux-query-parameters) are WebFlux-only for now; the MVC app takes none.
 
 ## Prerequisites
 
@@ -36,6 +36,25 @@ Open the URL in a browser. You'll get an interactive dashboard with one button p
 7. **Stored preview** — `GET /documents/{id}/preview`
 8. **Delete** — `DELETE /documents/{id}` returns 204
 9. **Error surface** — `GET /errors/not-found` renders `getting-started` with template `does-not-exist` and data `{}`, and answers `404` with the typed exception JSON: `code` (`TEMPLATE_NOT_FOUND`), `status`, `message` and `requestId`
+
+## WebFlux query parameters
+
+The WebFlux app's render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`) and `POST /documents` take three optional query parameters:
+
+| Parameter | Default |
+|---|---|
+| `project` | `getting-started` |
+| `template` | `welcome` |
+| `name` | `SDK Demo` (sent as `data.name`) |
+
+An unknown template answers the `404` `TEMPLATE_NOT_FOUND` payload. The download name stays `welcome.pdf` whatever the template, and `POST /render/file` always writes `example-app/output/welcome.pdf` under the project root; set the `example.output-file` property to write somewhere else.
+
+`GET /documents/{id}/thumbnails` takes `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`, default `png`). A value outside those answers `400` with `{code: INVALID_PARAMETER, status, message}`.
+
+```bash
+curl -o ada.pdf 'http://localhost:8081/render/pdf?name=Ada'
+curl -s "http://localhost:8081/documents/$DOC/thumbnails?width=400&format=webp" | jq '.[0].contentType'
+```
 
 ## Render-to-file demo (step 3)
 
