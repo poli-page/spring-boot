@@ -7,7 +7,7 @@ Two runnable Spring Boot apps that demonstrate every Poli Page SDK method throug
 | [`mvc/`](mvc/) | Spring MVC (servlet) | `8080` | `./gradlew :example-app:mvc:bootRun` |
 | [`webflux/`](webflux/) | Spring WebFlux (reactive) | `8081` | `./gradlew :example-app:webflux:bootRun` |
 
-Both expose the same routes — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. The query parameters described below are taken by the MVC app only; the WebFlux app does not take them yet.
+Both expose the same routes — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. Both take the query parameters described under [Query parameters](#query-parameters).
 
 ## Prerequisites
 
@@ -37,7 +37,24 @@ Open the URL in a browser. You'll get an interactive dashboard with one button p
 8. **Delete** — `DELETE /documents/{id}` returns 204
 9. **Error surface** — `GET /errors/not-found` renders `getting-started` with template `does-not-exist` and data `{}`, and answers `404` with the typed exception JSON: `code` (`TEMPLATE_NOT_FOUND`), `status`, `message` and `requestId`
 
-The MVC app's render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`, `POST /documents`) take the optional query parameters `project`, `template` and `name`, defaulting to `getting-started`, `welcome` and `SDK Demo` (`/render/pdf?template=does-not-exist` answers the `404 TEMPLATE_NOT_FOUND` payload). `GET /documents/{id}/thumbnails` takes the optional `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`, default `png`) and answers `400` with a JSON body for any other value. `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts.
+## Query parameters
+
+In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`) and `POST /documents` take three optional query parameters:
+
+| Parameter | Default |
+|---|---|
+| `project` | `getting-started` |
+| `template` | `welcome` |
+| `name` | `SDK Demo` (sent as `data.name`) |
+
+An unknown template answers the `404` `TEMPLATE_NOT_FOUND` payload. The download name stays `welcome.pdf` whatever the template, and `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts; the WebFlux app also accepts the `example.output-file` property to write somewhere else.
+
+`GET /documents/{id}/thumbnails` takes `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`, default `png`). A value outside those answers `400` with a JSON body: `{code: INVALID_PARAMETER, status, message}` in the WebFlux app, `{status, parameter, message}` in the MVC app.
+
+```bash
+curl -o ada.pdf 'http://localhost:8080/render/pdf?name=Ada'
+curl -s "http://localhost:8081/documents/$DOC/thumbnails?width=400&format=webp" | jq '.[0].contentType'
+```
 
 ## Render-to-file demo (step 3)
 
