@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import page.poli.sdk.PoliPageClient;
-import page.poli.sdk.input.RenderInput;
 import page.poli.sdk.model.DocumentDescriptor;
 import page.poli.sdk.model.DocumentPreviewResult;
 import page.poli.sdk.model.Thumbnail;
@@ -23,6 +23,9 @@ import page.poli.sdk.spring.web.PoliPageResponses;
 @RequestMapping("/documents")
 public class DocumentController {
 
+  private static final int MIN_WIDTH = 64;
+  private static final int MAX_WIDTH = 1200;
+
   private final PoliPageClient client;
   private final PoliPageResponses responses;
 
@@ -32,15 +35,11 @@ public class DocumentController {
   }
 
   @PostMapping
-  public DocumentDescriptor create() {
-    return client
-        .render()
-        .document(
-            RenderInput.builder()
-                .project("getting-started")
-                .template("welcome")
-                .data(Map.of("name", "Document lifecycle demo"))
-                .build());
+  public DocumentDescriptor create(
+      @RequestParam(defaultValue = DemoInput.DEFAULT_PROJECT) String project,
+      @RequestParam(defaultValue = DemoInput.DEFAULT_TEMPLATE) String template,
+      @RequestParam(defaultValue = DemoInput.DEFAULT_NAME) String name) {
+    return client.render().document(DemoInput.of(project, template, name));
   }
 
   @GetMapping("/{id}")
@@ -54,11 +53,43 @@ public class DocumentController {
     return client.documents().get(id);
   }
 
+  /**
+   * Optional {@code width} ({@value #MIN_WIDTH} to {@value #MAX_WIDTH}, default 240) and {@code
+   * format} ({@code png}, {@code jpeg} or {@code webp}, default {@code png}); anything else answers
+   * 400 with a JSON body naming the parameter.
+   */
   @GetMapping("/{id}/thumbnails")
-  public List<Thumbnail> thumbnails(@PathVariable String id) {
-    return client
-        .documents()
-        .thumbnails(id, ThumbnailOptions.builder().width(240).format(ThumbnailFormat.PNG).build());
+  public ResponseEntity<?> thumbnails(
+      @PathVariable String id,
+      @RequestParam(defaultValue = "240") String width,
+      @RequestParam(defaultValue = "png") String format) {
+    int w;
+    try {
+      w = Integer.parseInt(width);
+    } catch (NumberFormatException e) {
+      w = -1;
+    }
+    if (w < MIN_WIDTH || w > MAX_WIDTH) {
+      return badRequest("width", "width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
+    }
+    ThumbnailFormat f =
+        switch (format) {
+          case "png" -> ThumbnailFormat.PNG;
+          case "jpeg" -> ThumbnailFormat.JPEG;
+          case "webp" -> ThumbnailFormat.WEBP;
+          default -> null;
+        };
+    if (f == null) {
+      return badRequest("format", "format must be png, jpeg or webp");
+    }
+    List<Thumbnail> thumbnails =
+        client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());
+    return ResponseEntity.ok(thumbnails);
+  }
+
+  private static ResponseEntity<Map<String, Object>> badRequest(String parameter, String message) {
+    return ResponseEntity.badRequest()
+        .body(Map.of("status", 400, "parameter", parameter, "message", message));
   }
 
   @GetMapping("/{id}/preview")
