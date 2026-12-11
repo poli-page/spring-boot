@@ -1,5 +1,6 @@
 package page.poli.example.webflux;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.http.ResponseEntity;
@@ -34,12 +35,20 @@ public class DocumentController {
   }
 
   @PostMapping
-  public Mono<DocumentDescriptor> create(
+  public Mono<StoredDocument> create(
       @RequestParam(defaultValue = DemoInput.PROJECT) String project,
       @RequestParam(defaultValue = DemoInput.TEMPLATE) String template,
       @RequestParam(defaultValue = DemoInput.NAME) String name) {
-    return Mono.fromFuture(client.renderAsync().document(DemoInput.of(project, template, name)));
+    CompletableFuture<DocumentDescriptor> f =
+        client.renderAsync().document(DemoInput.of(project, template, name));
+    return Mono.fromFuture(f).map(doc -> new StoredDocument(doc.documentId(), doc));
   }
+
+  /**
+   * The store route's answer: the descriptor's own fields, plus {@code id} (its {@code documentId})
+   * under the name the demo page keys the stored document on.
+   */
+  public record StoredDocument(String id, @JsonUnwrapped DocumentDescriptor descriptor) {}
 
   @GetMapping("/{id}")
   public Mono<ResponseEntity<Void>> redirect(@PathVariable String id) {
@@ -65,11 +74,8 @@ public class DocumentController {
     if (f == null) {
       return invalid("format must be one of png, jpeg, webp");
     }
-    return Mono.fromFuture(
-            client
-                .documentsAsync()
-                .thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build()))
-        .map(ResponseEntity::ok);
+    ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();
+    return Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);
   }
 
   private static Integer parseWidth(String width) {
