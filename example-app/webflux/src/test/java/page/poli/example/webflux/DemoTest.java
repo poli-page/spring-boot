@@ -11,16 +11,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static page.poli.sdk.spring.TestKeys.SANDBOX_KEY;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -28,8 +37,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /**
- * The demo routes' query parameters, against a stubbed API: what each route sends the SDK, and so
- * the API, with and without them.
+ * The demo: its page and manifest, the code the manifest shows, and the routes' query parameters
+ * against a stubbed API: what each route sends the SDK, and so the API, with and without them.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemoTest {
@@ -136,6 +145,138 @@ class DemoTest {
                     """
                     {"project": "other", "template": "invoice", "data": {"name": "Ada"}}
                     """)));
+  }
+
+  private static final String SOURCES = "src/main/java/page/poli/example/webflux/";
+
+  /** One call per route, in the order the page lists them; the id's prefix names its controller. */
+  private static final List<String> CALL_IDS =
+      List.of(
+          "render-pdf",
+          "render-stream",
+          "render-file",
+          "documents-store",
+          "documents-get",
+          "documents-preview",
+          "documents-thumbnails",
+          "documents-delete",
+          "errors-not-found");
+
+  private static final Map<String, String> CONTROLLERS =
+      Map.of(
+          "render", "RenderController.java",
+          "documents", "DocumentController.java",
+          "errors", "ErrorController.java");
+
+  private static String resource(String name) throws IOException {
+    try (InputStream in = DemoTest.class.getResourceAsStream("/static/" + name)) {
+      assertThat(in).as(name).isNotNull();
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  private static String normalized(String text) {
+    return text.trim().replaceAll("\\s+", " ");
+  }
+
+  static List<String> manifestCallIds() throws IOException {
+    return JsonPath.read(resource("demo-manifest.json"), "$.calls[*].id");
+  }
+
+  @Test
+  void rootAnswersTheKitPage() throws Exception {
+    web.get()
+        .uri("/")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .contentTypeCompatibleWith("text/html")
+        .expectBody(String.class)
+        .isEqualTo(resource("poli-demo/index.html"));
+  }
+
+  @Test
+  void manifestIsServedAtItsPath() throws Exception {
+    web.get()
+        .uri("/demo-manifest.json")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectHeader()
+        .contentTypeCompatibleWith("application/json")
+        .expectBody(String.class)
+        .isEqualTo(resource("demo-manifest.json"));
+    assertThat((String) JsonPath.read(resource("demo-manifest.json"), "$.framework"))
+        .isEqualTo("Spring Boot (WebFlux)");
+  }
+
+  @Test
+  void manifestListsACallPerRoute() throws Exception {
+    assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("manifestCallIds")
+  void manifestCodeIsInItsHandlerVerbatim(String id) throws Exception {
+    List<String> codes =
+        JsonPath.read(resource("demo-manifest.json"), "$.calls[?(@.id=='" + id + "')].code");
+    String code = codes.get(0);
+    String handler =
+        Files.readString(Path.of(SOURCES + CONTROLLERS.get(id.substring(0, id.indexOf('-')))));
+
+    assertThat(normalized(code)).isNotEmpty();
+    assertThat(normalized(handler)).contains(normalized(code));
+  }
+
+  @Test
+  void manifestVersionIsThePinnedPackageVersion() throws Exception {
+    Path root = Path.of("").toAbsolutePath();
+    while (!Files.exists(root.resolve("settings.gradle.kts"))) {
+      root = root.getParent();
+    }
+    Properties pinned = new Properties();
+    try (InputStream in = Files.newInputStream(root.resolve("gradle.properties"))) {
+      pinned.load(in);
+    }
+
+    String manifest = resource("demo-manifest.json");
+    assertThat((String) JsonPath.read(manifest, "$.version"))
+        .isEqualTo(pinned.getProperty("version"));
+    assertThat((String) JsonPath.read(manifest, "$.package"))
+        .isEqualTo("poli-page-spring-boot-starter-webflux");
+  }
+
+  @Test
+  void everyKitFileMatchesItsStamp() throws Exception {
+    Map<String, String> files = JsonPath.read(resource("poli-demo/STAMP.json"), "$.files");
+
+    assertThat(files).isNotEmpty();
+    for (Map.Entry<String, String> file : files.entrySet()) {
+      try (InputStream in =
+          DemoTest.class.getResourceAsStream("/static/poli-demo/" + file.getKey())) {
+        assertThat(in).as(file.getKey()).isNotNull();
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+        assertThat(HexFormat.of().formatHex(digest)).as(file.getKey()).isEqualTo(file.getValue());
+      }
+    }
+  }
+
+  /** The page keys the stored document on {@code id}, so the store route answers one. */
+  @Test
+  void storeAnswersTheDocumentIdAsIdAndKeepsTheDescriptor() {
+    web.post()
+        .uri("/documents")
+        .exchange()
+        .expectStatus()
+        .isOk()
+        .expectBody()
+        .jsonPath("$.id")
+        .isEqualTo("doc_1")
+        .jsonPath("$.documentId")
+        .isEqualTo("doc_1")
+        .jsonPath("$.pageCount")
+        .isEqualTo(1);
   }
 
   @Test

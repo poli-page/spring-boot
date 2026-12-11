@@ -1,0 +1,104 @@
+{
+  "framework": "Spring Boot (WebFlux)",
+  "package": "poli-page-spring-boot-starter-webflux",
+  "version": "0.17.0",
+  "docs": "https://poli-page.github.io/spring-boot/",
+  "calls": [
+    {
+      "id": "render-pdf",
+      "group": "Render",
+      "label": "PDF",
+      "call": "renderAsync().pdf()",
+      "method": "GET",
+      "route": "/render/pdf",
+      "fields": ["project", "template", "name"],
+      "code": "CompletableFuture<byte[]> f = client.renderAsync().pdf(DemoInput.of(project, template, name));\nreturn responses.bytes(f, \"welcome.pdf\", true);"
+    },
+    {
+      "id": "render-stream",
+      "group": "Render",
+      "label": "Stream",
+      "call": "renderAsync().pdfStream()",
+      "method": "GET",
+      "route": "/render/stream",
+      "fields": ["project", "template", "name"],
+      "code": "CompletableFuture<InputStream> f =\n    client.renderAsync().pdfStream(DemoInput.of(project, template, name));\nreturn responses.stream(f, \"welcome.pdf\", true);"
+    },
+    {
+      "id": "render-file",
+      "group": "Render",
+      "label": "File",
+      "call": "renderToFileAsync()",
+      "method": "POST",
+      "route": "/render/file",
+      "fields": ["project", "template", "name"],
+      "code": "CompletableFuture<Void> f =\n    client.renderToFileAsync(DemoInput.of(project, template, name), outputPath);"
+    },
+    {
+      "id": "documents-store",
+      "group": "Documents",
+      "label": "Store",
+      "call": "renderAsync().document()",
+      "method": "POST",
+      "route": "/documents",
+      "fields": ["project", "template", "name"],
+      "storesDocument": true,
+      "code": "CompletableFuture<DocumentDescriptor> f =\n    client.renderAsync().document(DemoInput.of(project, template, name));"
+    },
+    {
+      "id": "documents-get",
+      "group": "Documents",
+      "label": "Get",
+      "call": "documentsAsync().get()",
+      "method": "GET",
+      "route": "/documents/{id}/raw",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return Mono.fromFuture(client.documentsAsync().get(id));"
+    },
+    {
+      "id": "documents-preview",
+      "group": "Documents",
+      "label": "Preview",
+      "call": "documentsAsync().preview()",
+      "method": "GET",
+      "route": "/documents/{id}/preview",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return responses.previewFromDocument(client.documentsAsync().preview(id));"
+    },
+    {
+      "id": "documents-thumbnails",
+      "group": "Documents",
+      "label": "Thumbnails",
+      "call": "documentsAsync().thumbnails()",
+      "method": "GET",
+      "route": "/documents/{id}/thumbnails",
+      "fields": ["width", "format"],
+      "needsDocument": true,
+      "code": "ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options))"
+    },
+    {
+      "id": "documents-delete",
+      "group": "Documents",
+      "label": "Delete",
+      "call": "documentsAsync().delete()",
+      "method": "DELETE",
+      "route": "/documents/{id}",
+      "fields": [],
+      "needsDocument": true,
+      "deletesDocument": true,
+      "code": "return Mono.fromFuture(client.documentsAsync().delete(id))"
+    },
+    {
+      "id": "errors-not-found",
+      "group": "Errors",
+      "label": "Not found",
+      "call": "renderAsync().pdf()",
+      "method": "GET",
+      "route": "/errors/not-found",
+      "fields": [],
+      "code": "client\n    .renderAsync()\n    .pdf(\n        RenderInput.builder()\n            .project(\"getting-started\")\n            .template(\"does-not-exist\")\n            .data(Map.of())\n            .build())"
+    }
+  ]
+}

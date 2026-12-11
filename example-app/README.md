@@ -25,7 +25,7 @@ export POLI_PAGE_API_KEY=pp_sandbox_…
 
 Both render the `getting-started` project's `welcome` template, which every organization has in `sandbox`; the key selects the environment and the input carries no version.
 
-Open the URL in a browser. You'll get an interactive dashboard with one button per SDK feature:
+Open the URL in a browser. The WebFlux app serves the shared Poli Page demo explorer: pick a call, edit its fields, run it, and see the SDK call it makes (the handler's own code, listed in `static/demo-manifest.json` and checked by `DemoTest`) and its result. Calls that need a stored document stay locked until you run "Store". The MVC app still serves its own dashboard with one button per SDK feature. The calls:
 
 1. **Render PDF (bytes)** — `GET /render/pdf`
 2. **Render PDF (streamed)** — `GET /render/stream`
