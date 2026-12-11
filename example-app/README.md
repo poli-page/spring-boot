@@ -7,7 +7,7 @@ Two runnable Spring Boot apps that demonstrate every Poli Page SDK method throug
 | [`mvc/`](mvc/) | Spring MVC (servlet) | `8080` | `./gradlew :example-app:mvc:bootRun` |
 | [`webflux/`](webflux/) | Spring WebFlux (reactive) | `8081` | `./gradlew :example-app:webflux:bootRun` |
 
-Both expose the same routes (the one difference in the answers: the WebFlux `POST /documents` also returns `id`, see below) — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. Both take the query parameters described under [Query parameters](#query-parameters).
+Both expose the same routes (the one difference in the answers: `POST /documents` also returns `id` in both apps, the key the demo page reads) — the only difference is whether controllers return `ResponseEntity<…>` (MVC) or `Mono<ResponseEntity<…>>` / `Flux<DataBuffer>` (WebFlux). Read them side-by-side to see how the two stacks line up. Both take the query parameters described under [Query parameters](#query-parameters).
 
 ## Prerequisites
 
@@ -25,12 +25,12 @@ export POLI_PAGE_API_KEY=pp_sandbox_…
 
 Both render the `getting-started` project's `welcome` template, which every organization has in `sandbox`; the key selects the environment and the input carries no version.
 
-Open the URL in a browser. The WebFlux app serves the shared Poli Page demo explorer: pick a call, edit its fields, run it, and see the SDK call it makes (the handler's own code, listed in `static/demo-manifest.json` and checked by `DemoTest`) and its result. Calls that need a stored document stay locked until you run "Store". The MVC app still serves its own dashboard with one button per SDK feature. The calls:
+Open the URL in a browser. Both apps serve the shared Poli Page demo explorer: pick a call, edit its fields, run it, and see the SDK call it makes (the handler's own code, listed in `static/demo-manifest.json` and checked by `DemoTest`) and its result. Calls that need a stored document stay locked until you run "Store". The MVC page offers `width` for thumbnails but not `format`, because the kit labels its default `jpeg` while the route defaults to `png`; pass `?format=` by hand. The calls:
 
 1. **Render PDF (bytes)** — `GET /render/pdf`
 2. **Render PDF (streamed)** — `GET /render/stream`
 3. **Render to file** — invoked by `--render-to-file=PATH` at app start (see below)
-4. **Store a document** — `POST /documents` returns the descriptor (the WebFlux app adds `id`, equal to `documentId`, the key the demo page stores the document on)
+4. **Store a document** — `POST /documents` returns the descriptor plus `id` (equal to `documentId`, the key the demo page stores the document on)
 5. **Fetch descriptor** — `GET /documents/{id}/raw` (and `GET /documents/{id}` for a 302 redirect to the presigned PDF)
 6. **Thumbnails** — `GET /documents/{id}/thumbnails` returns base64 page thumbnails
 7. **Stored preview** — `GET /documents/{id}/preview`

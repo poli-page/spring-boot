@@ -1,0 +1,104 @@
+{
+  "framework": "Spring Boot (MVC)",
+  "package": "poli-page-spring-boot-starter",
+  "version": "0.17.0",
+  "docs": "https://poli-page.github.io/spring-boot/",
+  "calls": [
+    {
+      "id": "render-pdf",
+      "group": "Render",
+      "label": "PDF",
+      "call": "render().pdf()",
+      "method": "GET",
+      "route": "/render/pdf",
+      "fields": ["project", "template", "name"],
+      "code": "byte[] pdf = client.render().pdf(DemoInput.of(project, template, name));\nreturn responses.bytes(pdf, \"welcome.pdf\", true);"
+    },
+    {
+      "id": "render-stream",
+      "group": "Render",
+      "label": "Stream",
+      "call": "render().pdfStream()",
+      "method": "GET",
+      "route": "/render/stream",
+      "fields": ["project", "template", "name"],
+      "code": "InputStream s = client.render().pdfStream(DemoInput.of(project, template, name));\nreturn responses.stream(s, \"welcome.pdf\", true);"
+    },
+    {
+      "id": "render-file",
+      "group": "Render",
+      "label": "File",
+      "call": "renderToFile()",
+      "method": "POST",
+      "route": "/render/file",
+      "fields": ["project", "template", "name"],
+      "code": "client.renderToFile(DemoInput.of(project, template, name), outputPath);"
+    },
+    {
+      "id": "documents-store",
+      "group": "Documents",
+      "label": "Store",
+      "call": "render().document()",
+      "method": "POST",
+      "route": "/documents",
+      "fields": ["project", "template", "name"],
+      "storesDocument": true,
+      "code": "DocumentDescriptor doc = client.render().document(DemoInput.of(project, template, name));"
+    },
+    {
+      "id": "documents-get",
+      "group": "Documents",
+      "label": "Get",
+      "call": "documents().get()",
+      "method": "GET",
+      "route": "/documents/{id}/raw",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return client.documents().get(id);"
+    },
+    {
+      "id": "documents-preview",
+      "group": "Documents",
+      "label": "Preview",
+      "call": "documents().preview()",
+      "method": "GET",
+      "route": "/documents/{id}/preview",
+      "fields": [],
+      "needsDocument": true,
+      "code": "DocumentPreviewResult preview = client.documents().preview(id);"
+    },
+    {
+      "id": "documents-thumbnails",
+      "group": "Documents",
+      "label": "Thumbnails",
+      "call": "documents().thumbnails()",
+      "method": "GET",
+      "route": "/documents/{id}/thumbnails",
+      "fields": ["width"],
+      "needsDocument": true,
+      "code": "List<Thumbnail> thumbnails =\n    client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());"
+    },
+    {
+      "id": "documents-delete",
+      "group": "Documents",
+      "label": "Delete",
+      "call": "documents().delete()",
+      "method": "DELETE",
+      "route": "/documents/{id}",
+      "fields": [],
+      "needsDocument": true,
+      "deletesDocument": true,
+      "code": "client.documents().delete(id);"
+    },
+    {
+      "id": "errors-not-found",
+      "group": "Errors",
+      "label": "Not found",
+      "call": "render().pdf()",
+      "method": "GET",
+      "route": "/errors/not-found",
+      "fields": [],
+      "code": "client\n    .render()\n    .pdf(\n        RenderInput.builder()\n            .project(\"getting-started\")\n            .template(\"does-not-exist\")\n            .data(Map.of())\n            .build());"
+    }
+  ]
+}
