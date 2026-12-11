@@ -1,5 +1,6 @@
 package page.poli.example.mvc;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
@@ -35,12 +36,19 @@ public class DocumentController {
   }
 
   @PostMapping
-  public DocumentDescriptor create(
+  public StoredDocument create(
       @RequestParam(defaultValue = DemoInput.DEFAULT_PROJECT) String project,
       @RequestParam(defaultValue = DemoInput.DEFAULT_TEMPLATE) String template,
       @RequestParam(defaultValue = DemoInput.DEFAULT_NAME) String name) {
-    return client.render().document(DemoInput.of(project, template, name));
+    DocumentDescriptor doc = client.render().document(DemoInput.of(project, template, name));
+    return new StoredDocument(doc.documentId(), doc);
   }
+
+  /**
+   * The store route's answer: the descriptor's own fields, plus {@code id} (its {@code documentId})
+   * under the name the demo page keys the stored document on.
+   */
+  public record StoredDocument(String id, @JsonUnwrapped DocumentDescriptor descriptor) {}
 
   @GetMapping("/{id}")
   public ResponseEntity<Void> getRedirect(@PathVariable String id) {

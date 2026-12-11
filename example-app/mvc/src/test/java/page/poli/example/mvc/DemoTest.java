@@ -14,14 +14,22 @@ import static page.poli.sdk.spring.TestKeys.SANDBOX_KEY;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.jayway.jsonpath.JsonPath;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -31,7 +39,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** The demo routes' query parameters: what reaches the SDK, and the answers to bad values. */
+/**
+ * The demo: its page and manifest, the code the manifest shows, the routes' query parameters (what
+ * reaches the SDK) and the answers to bad values.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemoTest {
 
@@ -54,6 +65,113 @@ class DemoTest {
   @BeforeEach
   void resetApi() {
     api.resetAll();
+  }
+
+  private static final String SOURCES = "src/main/java/page/poli/example/mvc/";
+
+  /** One call per route, in the order the page lists them; the id's prefix names its controller. */
+  private static final List<String> CALL_IDS =
+      List.of(
+          "render-pdf",
+          "render-stream",
+          "render-file",
+          "documents-store",
+          "documents-get",
+          "documents-preview",
+          "documents-thumbnails",
+          "documents-delete",
+          "errors-not-found");
+
+  private static final Map<String, String> CONTROLLERS =
+      Map.of(
+          "render", "RenderController.java",
+          "documents", "DocumentController.java",
+          "errors", "ErrorController.java");
+
+  private static String resource(String name) throws Exception {
+    try (InputStream in = DemoTest.class.getResourceAsStream("/static/" + name)) {
+      assertThat(in).as(name).isNotNull();
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+    }
+  }
+
+  private static String normalized(String text) {
+    return text.trim().replaceAll("\\s+", " ");
+  }
+
+  static List<String> manifestCallIds() throws Exception {
+    return JsonPath.read(resource("demo-manifest.json"), "$.calls[*].id");
+  }
+
+  @Test
+  void rootAnswersTheKitPage() throws Exception {
+    ResponseEntity<String> response = rest.getForEntity("/", String.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getHeaders().getContentType().toString()).startsWith("text/html");
+    assertThat(response.getBody()).isEqualTo(resource("poli-demo/index.html"));
+  }
+
+  @Test
+  void manifestIsServedAtItsPath() throws Exception {
+    ResponseEntity<String> response = rest.getForEntity("/demo-manifest.json", String.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(response.getHeaders().getContentType().toString()).startsWith("application/json");
+    assertThat(response.getBody()).isEqualTo(resource("demo-manifest.json"));
+    assertThat((String) JsonPath.read(response.getBody(), "$.framework"))
+        .isEqualTo("Spring Boot (MVC)");
+  }
+
+  @Test
+  void manifestListsACallPerRoute() throws Exception {
+    assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("manifestCallIds")
+  void manifestCodeIsInItsHandlerVerbatim(String id) throws Exception {
+    List<String> codes =
+        JsonPath.read(resource("demo-manifest.json"), "$.calls[?(@.id=='" + id + "')].code");
+    String code = codes.get(0);
+    String handler =
+        Files.readString(Path.of(SOURCES + CONTROLLERS.get(id.substring(0, id.indexOf('-')))));
+
+    assertThat(normalized(code)).isNotEmpty();
+    assertThat(normalized(handler)).contains(normalized(code));
+  }
+
+  @Test
+  void manifestVersionIsThePinnedPackageVersion() throws Exception {
+    Path root = Path.of("").toAbsolutePath();
+    while (!Files.exists(root.resolve("settings.gradle.kts"))) {
+      root = root.getParent();
+    }
+    Properties pinned = new Properties();
+    try (var in = Files.newInputStream(root.resolve("gradle.properties"))) {
+      pinned.load(in);
+    }
+
+    String manifest = resource("demo-manifest.json");
+    assertThat((String) JsonPath.read(manifest, "$.version"))
+        .isEqualTo(pinned.getProperty("version"));
+    assertThat((String) JsonPath.read(manifest, "$.package"))
+        .isEqualTo("poli-page-spring-boot-starter");
+  }
+
+  @Test
+  void everyKitFileMatchesItsStamp() throws Exception {
+    Map<String, String> files = JsonPath.read(resource("poli-demo/STAMP.json"), "$.files");
+
+    assertThat(files).isNotEmpty();
+    for (Map.Entry<String, String> file : files.entrySet()) {
+      try (InputStream in =
+          DemoTest.class.getResourceAsStream("/static/poli-demo/" + file.getKey())) {
+        assertThat(in).as(file.getKey()).isNotNull();
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
+        assertThat(HexFormat.of().formatHex(digest)).as(file.getKey()).isEqualTo(file.getValue());
+      }
+    }
   }
 
   /** The render call answers a descriptor whose presigned URL serves the PDF. */
@@ -79,6 +197,18 @@ class DemoTest {
   private static String renderBody(String project, String template, String name) {
     return "{\"project\": \"%s\", \"template\": \"%s\", \"data\": {\"name\": \"%s\"}}"
         .formatted(project, template, name);
+  }
+
+  /** The page keys the stored document on {@code id}, so the store route answers one. */
+  @Test
+  void storeAnswersTheDocumentIdAsIdAndKeepsTheDescriptor() throws Exception {
+    stubRender();
+
+    ResponseEntity<String> response = rest.postForEntity("/documents", null, String.class);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    JSONAssert.assertEquals(
+        "{\"id\": \"doc_1\", \"documentId\": \"doc_1\"}", response.getBody(), false);
   }
 
   @ParameterizedTest(name = "{0} {1} sends {2}/{3}/{4}")
