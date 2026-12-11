@@ -76,7 +76,7 @@
       "route": "/documents/{id}/thumbnails",
       "fields": ["width", "format"],
       "needsDocument": true,
-      "code": "ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options))"
+      "code": "ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);"
     },
     {
       "id": "documents-delete",
@@ -88,7 +88,7 @@
       "fields": [],
       "needsDocument": true,
       "deletesDocument": true,
-      "code": "return Mono.fromFuture(client.documentsAsync().delete(id))"
+      "code": "return Mono.fromFuture(client.documentsAsync().delete(id))\n    .thenReturn(ResponseEntity.<Void>noContent().build());"
     },
     {
       "id": "errors-not-found",

@@ -19,10 +19,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,10 +33,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.result.method.annotation.RequestMappingHandlerMapping;
 
 /**
  * The demo: its page and manifest, the code the manifest shows, and the routes' query parameters
@@ -77,6 +81,10 @@ class DemoTest {
   }
 
   @Autowired WebTestClient web;
+
+  @Autowired
+  @Qualifier("requestMappingHandlerMapping")
+  RequestMappingHandlerMapping mappings;
 
   @BeforeEach
   void stubApi() {
@@ -214,6 +222,33 @@ class DemoTest {
   @Test
   void manifestListsACallPerRoute() throws Exception {
     assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
+  }
+
+  /** The page fetches {@code method route}, so each pair must be a mapping of the app. */
+  @Test
+  void manifestMethodsAndRoutesAreMappedByTheApp() throws Exception {
+    Set<String> mapped = new HashSet<>();
+    mappings
+        .getHandlerMethods()
+        .keySet()
+        .forEach(
+            info ->
+                info.getMethodsCondition()
+                    .getMethods()
+                    .forEach(
+                        method ->
+                            info.getPatternsCondition()
+                                .getPatterns()
+                                .forEach(
+                                    pattern ->
+                                        mapped.add(method + " " + pattern.getPatternString()))));
+    List<String> methods = JsonPath.read(resource("demo-manifest.json"), "$.calls[*].method");
+    List<String> routes = JsonPath.read(resource("demo-manifest.json"), "$.calls[*].route");
+
+    assertThat(methods).hasSameSizeAs(routes);
+    for (int i = 0; i < methods.size(); i++) {
+      assertThat(mapped).contains(methods.get(i) + " " + routes.get(i));
+    }
   }
 
   @ParameterizedTest(name = "{0}")
