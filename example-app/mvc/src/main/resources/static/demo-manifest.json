@@ -74,7 +74,7 @@
       "call": "documents().thumbnails()",
       "method": "GET",
       "route": "/documents/{id}/thumbnails",
-      "fields": ["width", "format"],
+      "fields": ["width"],
       "needsDocument": true,
       "code": "List<Thumbnail> thumbnails =\n    client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());"
     },

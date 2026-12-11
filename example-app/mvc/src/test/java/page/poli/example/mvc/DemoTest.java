@@ -23,6 +23,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,12 +34,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import org.springframework.web.util.ServletRequestPathUtils;
 
 /**
  * The demo: its page and manifest, the code the manifest shows, the routes' query parameters (what
@@ -61,6 +69,10 @@ class DemoTest {
   }
 
   @Autowired TestRestTemplate rest;
+
+  @Autowired
+  @Qualifier("requestMappingHandlerMapping")
+  RequestMappingHandlerMapping handlerMapping;
 
   @BeforeEach
   void resetApi() {
@@ -128,17 +140,45 @@ class DemoTest {
     assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
   }
 
+  private static final Pattern NEXT_MAPPING = Pattern.compile("@\\w*Mapping\\b");
+
+  private static String manifestField(String id, String field) throws Exception {
+    List<String> values =
+        JsonPath.read(resource("demo-manifest.json"), "$.calls[?(@.id=='" + id + "')]." + field);
+    return values.get(0);
+  }
+
+  /**
+   * The handler the app itself picks for the call's method and route, so a manifest row cannot
+   * point the page at a route that does not exist or answers another verb.
+   */
+  private HandlerMethod handlerOf(String id) throws Exception {
+    MockHttpServletRequest request =
+        new MockHttpServletRequest(
+            manifestField(id, "method"), manifestField(id, "route").replace("{id}", "doc_1"));
+    ServletRequestPathUtils.parseAndCache(request);
+    HandlerExecutionChain chain = handlerMapping.getHandler(request);
+    assertThat(chain).as("handler of " + id).isNotNull();
+    return (HandlerMethod) chain.getHandler();
+  }
+
   @ParameterizedTest(name = "{0}")
   @MethodSource("manifestCallIds")
-  void manifestCodeIsInItsHandlerVerbatim(String id) throws Exception {
-    List<String> codes =
-        JsonPath.read(resource("demo-manifest.json"), "$.calls[?(@.id=='" + id + "')].code");
-    String code = codes.get(0);
-    String handler =
+  void manifestCallIsServedByTheHandlerWhoseCodeItShows(String id) throws Exception {
+    HandlerMethod handler = handlerOf(id);
+    String source =
         Files.readString(Path.of(SOURCES + CONTROLLERS.get(id.substring(0, id.indexOf('-')))));
+    String signature = " " + handler.getMethod().getName() + "(";
+    int start = source.indexOf(signature);
+    assertThat(start).as("declaration of " + handler.getMethod().getName()).isNotNegative();
+    Matcher next = NEXT_MAPPING.matcher(source);
+    int end = next.find(start) ? next.start() : source.length();
+    String code = manifestField(id, "code");
 
+    assertThat(handler.getBeanType().getSimpleName())
+        .isEqualTo(CONTROLLERS.get(id.substring(0, id.indexOf('-'))).replace(".java", ""));
     assertThat(normalized(code)).isNotEmpty();
-    assertThat(normalized(handler)).contains(normalized(code));
+    assertThat(normalized(source.substring(start, end))).contains(normalized(code));
   }
 
   @Test
