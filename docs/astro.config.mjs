@@ -8,7 +8,9 @@ import {
   polipagePreset,
   enforcePageShape,
   canonicalSlugs,
+  PROFILES,
 } from './src/preset/index.js';
+import { withTheme } from './src/preset/theme/with-theme.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -16,6 +18,13 @@ import {
 // components (e.g. `@preset/components/ApiKeyCallout.astro`) and the
 // shared CSS path (`@preset/styles/poli-page.css`).
 const presetRoot = fileURLToPath(new URL('./src/preset', import.meta.url));
+
+// This site has no home page (`/` redirects to Install), so `index.mdx` is not
+// a required page. Filtered in place, before the lint is built, because the
+// lint and the sidebar both read the profile from this shared object.
+PROFILES.integration.requiredPages = PROFILES.integration.requiredPages.filter(
+  (page) => page !== 'index.mdx',
+);
 
 // The page-set lint, with the integration profile. It goes in both places:
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
@@ -26,6 +35,8 @@ const lint = [enforcePageShape, [canonicalSlugs, { profile: 'integration' }]];
 export default defineConfig({
   site: 'https://poli-page.github.io',
   base: '/spring-boot',
+  // The SDK and integration docs have no home page: `/` opens on Install.
+  redirects: { '/': '/spring-boot/getting-started/install/' },
   vite: {
     resolve: {
       alias: { '@preset': presetRoot },
@@ -36,13 +47,17 @@ export default defineConfig({
   },
   integrations: [
     starlight(
-      polipagePreset({
-        profile: 'integration',
-        framework: 'Spring Boot',
-        repo: 'poli-page/spring-boot',
-      }),
+      withTheme(
+        polipagePreset({
+          profile: 'integration',
+          framework: 'Spring Boot',
+          repo: 'poli-page/spring-boot',
+        }),
+      ),
     ),
     // After starlight(), so Starlight uses this mdx() instead of its own.
-    mdx({ optimize: true, remarkPlugins: lint }),
+    // `gfm: true`: a standalone mdx() gets no GFM default under Astro 6, so
+    // Markdown tables on .mdx pages would build as raw text.
+    mdx({ optimize: true, gfm: true, remarkPlugins: lint }),
   ],
 });
