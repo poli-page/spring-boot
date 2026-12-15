@@ -4,6 +4,10 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `page.poli:sdk` 0.19.0 (was 0.17.0), so the next release of the starters is 0.19.x. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `verifyBytes(...)`, `verifyFile(...)`).
+
 ## [0.17.0] - 2026-12-01
 
 Requires `page.poli:sdk` 0.17 (the build declares `page.poli:sdk:0.17.0`) and passes the Poli Page API contract v0.17.0. There are no 0.16 releases of the starters.
