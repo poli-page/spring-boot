@@ -6,7 +6,12 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 ### Changed
 
-- Requires `page.poli:sdk` 0.19.0 (was 0.17.0), so the next release of the starters is 0.19.x. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `verifyBytes(...)`, `verifyFile(...)`).
+- Requires `page.poli:sdk` 0.19.0 (was 0.17.0). A later 0.19.x patch can be declared in the application's own build. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
+- Contract tests run against the API contract v0.22.0.
+
+### Added
+
+- The docs list the two new 403 codes, both surfaced as `PoliPageAuthException` and not retried: `PROJECT_ROLE_REQUIRED` (the caller's role on a restricted project is too low; the body names `requiredRole`) and `PROJECT_ACCESS_REQUIRES_PRO` (project-level access needs the Pro plan). They also say that `IO_ERROR` covers `documents().verifyFile(...)` failing to read the file.
 
 ## [0.17.0] - 2026-12-01
 

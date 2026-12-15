@@ -9,11 +9,11 @@ The SDK throws `page.poli.sdk.exception.PoliPageException`, or a subclass from i
 
 You can catch the SDK's exceptions in your own code. These are the categories you usually tell apart:
 
-- **Auth.** `PoliPageAuthException` (HTTP 401 or 403). An invalid, expired or missing API key (`INVALID_API_KEY`, `API_KEY_EXPIRED`, `MISSING_API_KEY`), a project outside the key's scope (`PROJECT_OUT_OF_SCOPE`), a protected environment (`ENVIRONMENT_PROTECTED`), or an organization in payment grace (`ORGANIZATION_PAYMENT_GRACE`).
+- **Auth.** `PoliPageAuthException` (HTTP 401 or 403). An invalid, expired or missing API key (`INVALID_API_KEY`, `API_KEY_EXPIRED`, `MISSING_API_KEY`), a project outside the key's scope (`PROJECT_OUT_OF_SCOPE`), a role too low on a restricted project (`PROJECT_ROLE_REQUIRED`, the body names `requiredRole`), project-level access without the Pro plan (`PROJECT_ACCESS_REQUIRES_PRO`), a protected environment (`ENVIRONMENT_PROTECTED`), or an organization in payment grace (`ORGANIZATION_PAYMENT_GRACE`).
 - **Rate limit.** `PoliPageRateLimitException` (HTTP 429). Back off for `retryAfter()`.
 - **Request rejected.** `PoliPageValidationException` (400 or 422), `PoliPageNotFoundException` (404, for example `TEMPLATE_NOT_FOUND` or `PROJECT_NOT_IN_ENVIRONMENT`), and `PoliPageGoneException` (410 `DOCUMENT_GONE`). Template, data or document lifecycle errors.
 - **Network or transport.** `PoliPageNetworkException`, with no HTTP status. A connection failure, DNS, TLS or a timeout.
-- **Bad answer or local write.** A plain `PoliPageException`: match on `code()`. `PoliPageErrorCode.INVALID_RESPONSE` (`invalid_response`) is a 2xx answer whose body is not JSON. `statusCode()` keeps the 2xx, and `toPayload()` answers `502`. `PoliPageErrorCode.IO_ERROR` (`io_error`) means `renderToFile` could not write the target, with the `IOException` as `getCause()`. Neither is retried.
+- **Bad answer or local write.** A plain `PoliPageException`: match on `code()`. `PoliPageErrorCode.INVALID_RESPONSE` (`invalid_response`) is a 2xx answer whose body is not JSON. `statusCode()` keeps the 2xx, and `toPayload()` answers `502`. `PoliPageErrorCode.IO_ERROR` (`io_error`) means `renderToFile` could not write the target, or `documents().verifyFile` could not read the file, with the `IOException` as `getCause()`. Neither is retried.
 
 Match exhaustively against the sealed hierarchy:
 
