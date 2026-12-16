@@ -11,11 +11,9 @@
 #     or SNAPSHOT version) with the release's major.minor, and on any
 #     declaration of it the script cannot read: the published POM and Gradle
 #     module file carry that version;
-#   - reads the contract commit pinned in .github/workflows/ci.yml and
-#     .github/workflows/release.yml (never its `# vX.Y.Z` comment), requires the
-#     two pins to be the same commit, lists the contract repository's tags, and
-#     fails unless that commit carries a stable tag vX.Y.Z with the release's
-#     major.minor.
+#   - reads the contract commit pinned in api-contract.pin (never its `vX.Y.Z`
+#     label), lists the contract repository's tags, and fails unless that
+#     commit carries a stable tag vX.Y.Z with the release's major.minor.
 # Patch numbers are free.
 #
 # Run by the Release workflow. API_CONTRACT_REMOTE overrides the contract
@@ -80,18 +78,9 @@ while IFS= read -r line; do
     echo "page.poli:sdk $sdk is required ($where), matching release v$version"
 done <<<"$declarations"
 
-# The API contract: one commit, pinned in both workflows.
-contract_sha=""
-for workflow in .github/workflows/ci.yml .github/workflows/release.yml; do
-    pins="$(sed -n 's|.*uses: poli-page/api-contract@\([0-9a-f]\{40\}\).*|\1|p' "$REPO_ROOT/$workflow" | sort -u)"
-    [ -n "$pins" ] || fail "no poli-page/api-contract pin found in $workflow"
-    [ "$(wc -l <<<"$pins")" -eq 1 ] || fail "$workflow pins poli-page/api-contract at more than one commit: $(tr '\n' ' ' <<<"$pins")"
-    if [ -z "$contract_sha" ]; then
-        contract_sha="$pins"
-    elif [ "$pins" != "$contract_sha" ]; then
-        fail ".github/workflows/ci.yml pins poli-page/api-contract at ${contract_sha:0:8} but $workflow at ${pins:0:8}: pin the same commit in both"
-    fi
-done
+# The first line of api-contract.pin: "<40-hex commit> vX.Y.Z", read by every workflow that runs the contract.
+contract_sha="$(sed -n '1s/^\([0-9a-f]\{40\}\) v[0-9][0-9A-Za-z.-]*$/\1/p' "$REPO_ROOT/api-contract.pin" 2>/dev/null || true)"
+[ -n "$contract_sha" ] || fail "api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z'"
 
 tags="$(git ls-remote --tags "$REMOTE")" || fail "cannot list the tags of $REMOTE"
 
