@@ -30,7 +30,7 @@ Per-module:
 
 ### Contract tests
 
-`ContractTest` in each example app runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against that app: a local server plays the API, the app's SDK points at it through `poli-page.base-url`, and the test compares the app's answer and the SDK's requests with each case. CI runs them against the contract version pinned in `.github/workflows/ci.yml`. Locally, point `POLI_CONTRACT` at a `contract.json`:
+`ContractTest` in each example app runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against that app: a local server plays the API, the app's SDK points at it through `poli-page.base-url`, and the test compares the app's answer and the SDK's requests with each case. CI runs them against the contract version pinned in `api-contract.pin`. Locally, point `POLI_CONTRACT` at a `contract.json`:
 
 ```bash
 POLI_CONTRACT=<path to contract.json> ./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test
