@@ -11,6 +11,7 @@ import {
   PROFILES,
 } from './src/preset/index.js';
 import { withTheme } from './src/preset/theme/with-theme.js';
+import { rehypeInlineCodeBreaks } from './src/preset/theme/inline-code-breaks.js';
 
 // The preset lives at docs/src/preset/. It's vendored from the
 // sdk-docs-preset reference repo; see docs/src/preset/README.md.
@@ -43,7 +44,10 @@ export default defineConfig({
     },
   },
   markdown: {
-    processor: unified({ remarkPlugins: lint }),
+    // `.mdx` pages inherit the chip plugin from here. Not in `mdx()` too: a
+    // `rehypePlugins` there replaces this list, and with it Expressive Code and
+    // the heading anchors that the integrations add to it.
+    processor: unified({ remarkPlugins: lint, rehypePlugins: [rehypeInlineCodeBreaks] }),
   },
   integrations: [
     starlight(
