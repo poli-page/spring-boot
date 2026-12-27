@@ -283,6 +283,37 @@ class ContractSuiteTest {
     }
   }
 
+  /** The release steps empty "Unreleased" before the new version has its tag. */
+  @ParameterizedTest(name = "0.2.0 section {0}: {1}")
+  @CsvSource(
+      nullValues = "null",
+      textBlock =
+          """
+          true,  null
+          false, CHANGELOG.md: api-contract.pin moved since v0.1.0
+          """)
+  void aMovedPinNeedsAnEntryThatTheReleaseCommitStillHas(boolean versionSection, String problem)
+      throws Exception {
+    Path repository = repository("GET /me", "GET /me");
+    git(repository, "tag", "v0.1.0");
+    Files.writeString(repository.resolve("api-contract.pin"), "b".repeat(40) + " v0.2.0\n");
+    Files.writeString(
+        repository.resolve("CHANGELOG.md"),
+        "## [Unreleased]\n\n"
+            + (versionSection ? "## [0.2.0]\n\n- Second.\n\n" : "")
+            + "## [0.1.0]\n\n- First.\n");
+    git(repository, "commit", "--quiet", "-a", "-m", "release");
+    Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
+
+    ThrowingCallable check = () -> ContractSuite.checkDocs(contract.toString(), repository);
+
+    if (problem == null) {
+      assertThatCode(check).doesNotThrowAnyException();
+    } else {
+      assertThatThrownBy(check).isInstanceOf(AssertionError.class).hasMessageContaining(problem);
+    }
+  }
+
   @ParameterizedTest(name = "format {0}, case kind {1}")
   @CsvSource(
       textBlock =

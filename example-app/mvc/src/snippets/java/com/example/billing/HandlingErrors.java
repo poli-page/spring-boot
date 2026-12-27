@@ -3,7 +3,9 @@ package com.example.billing;
 import page.poli.sdk.PoliPageClient;
 import page.poli.sdk.exception.PoliPageAuthException;
 import page.poli.sdk.exception.PoliPageException;
+import page.poli.sdk.exception.PoliPageGoneException;
 import page.poli.sdk.exception.PoliPageNetworkException;
+import page.poli.sdk.exception.PoliPageNotFoundException;
 import page.poli.sdk.exception.PoliPageRateLimitException;
 import page.poli.sdk.exception.PoliPageValidationException;
 import page.poli.sdk.input.RenderInput;
@@ -20,14 +22,14 @@ class HandlingErrors {
     } catch (PoliPageRateLimitException e) {
       // honour e.retryAfter()
       throw e;
-    } catch (PoliPageValidationException e) {
-      // surface e.code() to the user
+    } catch (PoliPageValidationException | PoliPageNotFoundException | PoliPageGoneException e) {
+      // the request was rejected: surface e.code() to the user
       throw e;
     } catch (PoliPageNetworkException e) {
       // network/timeout — safe to retry the whole request
       throw e;
     } catch (PoliPageException e) {
-      // anything else from the SDK (5xx)
+      // anything else: a 5xx, or match on e.code() (invalid_response, io_error)
       throw e;
     }
   }
