@@ -33,9 +33,7 @@ Cache-Control: private, no-store
 X-Content-Type-Options: nosniff
 ```
 
-`bytes(pdf, filename, true)` flips the disposition to `inline`, so the browser renders the PDF in its tab instead of downloading it:
-
-The [example app](#the-example-apps-routes) does that on `GET /render/pdf`. `DemoInput.of` builds the input of its render routes:
+`bytes(pdf, filename, true)` flips the disposition to `inline`, so the browser renders the PDF in its tab instead of downloading it. The [example app](#the-example-apps-routes) does that on `GET /render/pdf`. `DemoInput.of` builds the input of its render routes:
 
 <Code code={region(demoInput, 'input')} lang="java" />
 
