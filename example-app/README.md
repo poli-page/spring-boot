@@ -31,13 +31,13 @@ Open the URL in a browser. Both apps serve the shared Poli Page demo explorer: p
 2. **Render PDF (streamed)** — `GET /render/stream`
 3. **Render to file** — invoked by `--render-to-file=PATH` at app start (see below)
 4. **Store a document** — `POST /documents` returns the descriptor plus `id` (equal to `documentId`, the key the demo page stores the document on)
-5. **Fetch descriptor** — `GET /documents/{id}/raw` (and `GET /documents/{id}` for a 302 redirect to the presigned PDF)
+5. **Fetch a document** — `GET /documents/{id}` answers a 302 redirect to the presigned PDF (the demo page's "Get"); `GET /documents/{id}/raw` answers the descriptor
 6. **Thumbnails** — `GET /documents/{id}/thumbnails` returns base64 page thumbnails
 7. **Stored preview** — `GET /documents/{id}/preview`
 8. **Delete** — `DELETE /documents/{id}` returns 204
 9. **Error surface** — `GET /errors/not-found` renders `getting-started` with template `does-not-exist` and data `{}`, and answers `404` with the typed exception JSON: `code` (`TEMPLATE_NOT_FOUND`), `status`, `message` and `requestId`
 
-The API contract tests also call `GET /render/preview` (HTML preview of the same input), `GET /documents/{id}/proof`, `GET /documents/{id}/verify` (the documents that hold the same file as this one) and `GET /me` (who the API key is). The demo page does not list them.
+The demo page and the API contract tests also call `GET /render/preview` (HTML preview of the same input), `GET /documents/{id}/proof`, `GET /documents/{id}/verify` (the documents that hold the same file as this one) and `GET /me` (who the API key is).
 
 ## Query parameters
 
@@ -89,6 +89,6 @@ curl -s http://localhost:8080/errors/not-found | jq           # 404 TEMPLATE_NOT
 
 ## What's not here (and why)
 
-- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API and runs the API contract's `impl` cases (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)). The MVC app also tests its query parameters (`DemoTest`).
+- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API, runs the API contract's `impl` cases and checks its demo manifest against the contract (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)). The MVC app also tests its query parameters (`DemoTest`).
 - **No deployment manifest** (Dockerfile, Kubernetes YAML): the example is meant for local exploration.
 - **No security**: the endpoints are wide open — production apps would gate them behind their normal auth layer.

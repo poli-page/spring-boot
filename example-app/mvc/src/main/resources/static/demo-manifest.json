@@ -35,6 +35,16 @@
       "code": "client.renderToFile(DemoInput.of(project, template, name), outputPath);"
     },
     {
+      "id": "render-preview",
+      "group": "Render",
+      "label": "Preview",
+      "call": "render().preview()",
+      "method": "GET",
+      "route": "/render/preview",
+      "fields": ["project", "template", "name"],
+      "code": "return responses.preview(client.render().preview(DemoInput.of(project, template, name)));"
+    },
+    {
       "id": "documents-store",
       "group": "Documents",
       "label": "Store",
@@ -51,10 +61,10 @@
       "label": "Get",
       "call": "documents().get()",
       "method": "GET",
-      "route": "/documents/{id}/raw",
+      "route": "/documents/{id}",
       "fields": [],
       "needsDocument": true,
-      "code": "return client.documents().get(id);"
+      "code": "DocumentDescriptor doc = client.documents().get(id);\nreturn responses.documentRedirect(doc);"
     },
     {
       "id": "documents-preview",
@@ -79,6 +89,28 @@
       "code": "List<Thumbnail> thumbnails =\n    client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());"
     },
     {
+      "id": "documents-proof",
+      "group": "Documents",
+      "label": "Proof",
+      "call": "documents().proof()",
+      "method": "GET",
+      "route": "/documents/{id}/proof",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return client.documents().proof(id);"
+    },
+    {
+      "id": "documents-verify",
+      "group": "Documents",
+      "label": "Verify",
+      "call": "documents().verify()",
+      "method": "GET",
+      "route": "/documents/{id}/verify",
+      "fields": [],
+      "needsDocument": true,
+      "code": "DocumentDescriptor doc = client.documents().get(id);\nreturn client.documents().verify(doc.sha256());"
+    },
+    {
       "id": "documents-delete",
       "group": "Documents",
       "label": "Delete",
@@ -89,6 +121,16 @@
       "needsDocument": true,
       "deletesDocument": true,
       "code": "client.documents().delete(id);"
+    },
+    {
+      "id": "auth-whoami",
+      "group": "Identity",
+      "label": "Who am I",
+      "call": "auth().whoami()",
+      "method": "GET",
+      "route": "/me",
+      "fields": [],
+      "code": "return client.auth().whoami();"
     },
     {
       "id": "errors-not-found",

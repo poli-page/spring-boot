@@ -8,12 +8,14 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 - Requires `page.poli:sdk` 0.29.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
 - Contract tests run against the API contract v0.29.0 (contract format 4). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
+- Contract tests also check each example app's demo manifest against the contract's demo routes.
+- The example apps' demo page "Get" call follows `GET /documents/{id}` to the presigned PDF, instead of showing the descriptor.
 
 ### Added
 
 - The docs list the two new 403 codes, both surfaced as `PoliPageAuthException` and not retried: `PROJECT_ROLE_REQUIRED` (the caller's role on a restricted project is too low; the body names `requiredRole`) and `PROJECT_ACCESS_REQUIRES_PRO` (project-level access needs the Pro plan). They also say that `IO_ERROR` covers `documents().verifyFile(...)` failing to read the file.
 - `PoliPageDocumentModule`: a descriptor's `deleteAfter` is written as the API writes it, with milliseconds (`2026-10-06T09:45:22.000Z`).
-- The example apps answer `GET /render/preview`, `GET /documents/{id}/proof`, `GET /documents/{id}/verify` and `GET /me`.
+- The example apps answer `GET /render/preview`, `GET /documents/{id}/proof`, `GET /documents/{id}/verify` and `GET /me`, and their demo page lists these four calls.
 
 ## [0.17.0] - 2026-12-01
 
