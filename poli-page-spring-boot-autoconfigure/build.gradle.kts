@@ -27,9 +27,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-actuator")
     testImplementation("io.micrometer:micrometer-core")
     testImplementation("org.springframework:spring-web")
+    testImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jdk8")
 
     // Shared with the example apps' tests: the test keys and the stubbed API.
     testFixturesApi("org.wiremock:wiremock-standalone:3.13.2")
-    // The contract tests' runner (contract package): skips and aborts through JUnit.
+    // The contract tests' runner (contract package) returns JUnit dynamic tests.
     testFixturesImplementation("org.junit.jupiter:junit-jupiter-api")
 }

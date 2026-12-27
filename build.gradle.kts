@@ -1,3 +1,6 @@
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.xpath.XPathFactory
+
 plugins {
     id("com.diffplug.spotless") version "8.12.0" apply false
 }
@@ -31,9 +34,14 @@ val localRepository = repositories.mavenLocal()
 val localRepositoryDirectory = file(localRepository.url)
 repositories.remove(localRepository)
 
-// Names the commit the installed SDK was built from.
+// Names the commit the installed SDK was built from, and the version that commit's POM gives it.
 val installedSdk = localRepositoryDirectory.resolve("page/poli/sdk/sdk.commit")
-if (!installedSdk.isFile || installedSdk.readText() != sdkCommit) {
+
+fun installedRecord(): List<String> = if (installedSdk.isFile) installedSdk.readText().split(" ") else emptyList()
+
+if (installedRecord().firstOrNull() != sdkCommit || installedRecord().size != 2) {
+    // An install that fails part way must not leave the previous record standing.
+    installedSdk.delete()
     val checkout = file("build/sdk-java").apply { mkdirs() }
     val log = file("build/sdk-java.log").apply { writeText("") }
     logger.info("Building page.poli:sdk from sdk-java $sdkCommit (log: $log)")
@@ -54,10 +62,25 @@ if (!installedSdk.isFile || installedSdk.readText() != sdkCommit) {
         "clean",
         "install",
     )
-    installedSdk.writeText(sdkCommit)
+    val pom = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(checkout.resolve("pom.xml"))
+    val version = XPathFactory.newInstance().newXPath().evaluate("/project/version", pom)
+    installedSdk.writeText("$sdkCommit $version")
 }
+val pinnedSdkVersion = installedRecord()[1]
 
 allprojects {
+    // The local repository can still hold an SDK of another version, from an earlier pin: a build
+    // that asks for any version but the pinned commit's fails instead of resolving it.
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "page.poli" && requested.name == "sdk" && requested.version != pinnedSdkVersion) {
+                throw GradleException(
+                    "page.poli:sdk:${requested.version} is asked for, but sdk.pin ($sdkCommit) is $pinnedSdkVersion",
+                )
+            }
+        }
+    }
+
     group = rootProject.group
     version = rootProject.version
 

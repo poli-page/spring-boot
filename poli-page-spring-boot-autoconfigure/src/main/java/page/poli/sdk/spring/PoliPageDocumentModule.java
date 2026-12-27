@@ -16,7 +16,8 @@ import page.poli.sdk.model.DocumentDescriptor;
  * Jackson module that writes {@link DocumentDescriptor#deleteAfter()} as the API writes its
  * timestamps, in UTC with milliseconds ({@code 2026-10-06T09:45:22.000Z}), so it reads like the
  * descriptor's {@code createdAt} and {@code expiresAt}. The SDK alone drops zero milliseconds. An
- * empty value stays {@code null}.
+ * empty value is written {@code null}, or left out when the application's inclusion setting
+ * excludes absent values.
  *
  * <p>Spring Boot adds every {@link com.fasterxml.jackson.databind.Module} bean to its {@code
  * ObjectMapper}; {@link PoliPageAutoConfiguration} registers this one.
@@ -45,6 +46,12 @@ public class PoliPageDocumentModule extends SimpleModule {
 
     MillisecondSerializer() {
       super(Optional.class, false);
+    }
+
+    // Jackson asks this before writing the property when the application excludes absent values.
+    @Override
+    public boolean isEmpty(SerializerProvider provider, Optional<Instant> value) {
+      return value == null || value.isEmpty();
     }
 
     @Override

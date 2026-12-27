@@ -4,7 +4,15 @@ Thanks for your interest in improving this starter. This guide covers setup, tes
 
 ## Setup
 
-The build resolves every dependency from Maven Central, except the SDK `page.poli:sdk`: it is built from the [sdk-java](https://github.com/poli-page/sdk-java) commit that `sdk.pin` names and installed in your local Maven repository. The first build of a commit needs git and network access; its log is `build/sdk-java.log`. The file `page/poli/sdk/sdk.commit` in that repository records the installed commit: delete it to build the SDK again, for example after installing another build of the same version.
+The build resolves every dependency from Maven Central, except the SDK `page.poli:sdk`: it is built from the [sdk-java](https://github.com/poli-page/sdk-java) commit that `sdk.pin` names and installed in your local Maven repository. The first build of a commit needs git and network access; its log is `build/sdk-java.log`. The file `page/poli/sdk/sdk.commit` in that repository records the installed commit and its version: delete it to build the SDK again, for example after installing another build of the same version. The build fails if it asks for another version of `page.poli:sdk` than the pinned commit's.
+
+The tests also need the API contract that `api-contract.pin` names (see [Contract tests](#contract-tests)). Fetch it once, from the repository root, and keep `POLI_CONTRACT` set in your shell:
+
+```bash
+mkdir -p build
+curl -fsSL -o build/contract.json "https://raw.githubusercontent.com/poli-page/api-contract/$(cut -d' ' -f1 api-contract.pin)/contract.json"
+export POLI_CONTRACT="$PWD/build/contract.json"
+```
 
 Set `POLI_PAGE_API_KEY` to a sandbox key before running integration tests:
 
@@ -14,7 +22,7 @@ export POLI_PAGE_API_KEY=pp_sandbox_…
 
 ## Tests
 
-Unit tests across all modules:
+Unit tests across all modules (with `POLI_CONTRACT` set, see [Setup](#setup)):
 
 ```bash
 ./gradlew --no-daemon test
@@ -30,17 +38,17 @@ Per-module:
 
 ### Contract tests
 
-`ContractTest` in each example app runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against that app: a local server plays the API, the app's SDK points at it through `poli-page.base-url`, and the test compares the app's answer and the SDK's requests with each case. CI runs them against the contract version pinned in `api-contract.pin`. Locally, point `POLI_CONTRACT` at a `contract.json`:
+`ContractTest` in each example app runs the `impl` cases of the [Poli Page API contract](https://github.com/poli-page/api-contract) against that app: a local server plays the API, the app's SDK points at it through `poli-page.base-url`, and the test compares the app's answer and the SDK's requests with each case. CI runs them against the contract version pinned in `api-contract.pin`. Locally, with `POLI_CONTRACT` set as in [Setup](#setup) (or pointing at another `contract.json`):
 
 ```bash
-POLI_CONTRACT=<path to contract.json> ./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test
+./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test
 ```
 
 Every `impl` case must pass, and there is no skip list. Without `POLI_CONTRACT` the two tests fail, so `./gradlew test` and `./gradlew build` need it too.
 
 ### Integration tests
 
-Integration tests run only when `POLI_PAGE_API_KEY` is a sandbox key (`pp_sandbox_…`). They are skipped when it is unset, so PR contributors without a key still get a green local run, and when it belongs to any other environment, so they never render into a counted one.
+Integration tests run only when `POLI_PAGE_API_KEY` is a sandbox key (`pp_sandbox_…`). They are skipped when it is unset, so PR contributors without a key can still get a green local run, and when it belongs to any other environment, so they never render into a counted one.
 
 They call the SDK default API, or the one in `POLI_PAGE_BASE_URL` when that is set. The live API CI job reads both from repository secrets: `POLI_PAGE_API_KEY` (a `pp_sandbox_` key) and the optional `POLI_PAGE_BASE_URL` (unset: the SDK default).
 
@@ -49,7 +57,7 @@ They call the SDK default API, or the one in `POLI_PAGE_BASE_URL` when that is s
 ```bash
 ./gradlew --no-daemon spotlessCheck    # google-java-format compliance
 ./gradlew --no-daemon spotlessApply    # auto-format
-./gradlew --no-daemon build            # spotless + compile + test + assemble
+./gradlew --no-daemon build            # spotless + compile + test (needs POLI_CONTRACT) + assemble
 ```
 
 CI matrix: Java 17 / 21 × Spring Boot 3.2.+ / 3.3.+ / 3.4.+ (6 cells). All must be green before merge.
