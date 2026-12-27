@@ -141,6 +141,8 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        // The contract tests fetch their check script at the commit this file names.
+        inputs.file(rootProject.file("api-contract.pin")).withPathSensitivity(PathSensitivity.NONE)
         testLogging {
             events("passed", "failed", "skipped")
             showStandardStreams = false
