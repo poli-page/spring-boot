@@ -50,17 +50,9 @@ Maven:
 </dependency>
 ```
 
-Gradle (Kotlin DSL):
+Gradle (Kotlin DSL): `implementation("page.poli:poli-page-spring-boot-starter:0.17.0")`.
 
-```kotlin
-implementation("page.poli:poli-page-spring-boot-starter:0.17.0")
-```
-
-For reactive WebFlux apps, swap the artifact id:
-
-```kotlin
-implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")
-```
+For reactive WebFlux apps, swap the artifact id: `implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")`.
 
 Both starters depend on `page.poli:sdk:0.17.0`, which comes with them. To take a later `0.17.x` patch of the SDK before the starter moves to it, declare `page.poli:sdk` with that version in your own build. An SDK of another minor (`0.18.x`) goes with the starter of that minor.
 
@@ -96,42 +88,7 @@ poli-page:
   api-key: ${POLI_PAGE_API_KEY}
 ```
 
-`InvoiceController.java`:
-
-```java
-package com.example.billing;
-
-import java.util.Map;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RestController;
-import page.poli.sdk.PoliPageClient;
-import page.poli.sdk.input.RenderInput;
-import page.poli.sdk.spring.web.PoliPageResponses;
-
-@RestController
-public class InvoiceController {
-
-    private final PoliPageClient client;
-    private final PoliPageResponses responses;
-
-    public InvoiceController(PoliPageClient client, PoliPageResponses responses) {
-        this.client = client;
-        this.responses = responses;
-    }
-
-    @GetMapping("/invoice/{id}.pdf")
-    public ResponseEntity<byte[]> show(@PathVariable String id) {
-        byte[] pdf = client.render().pdf(RenderInput.builder()
-            .project("billing")
-            .template("invoice")
-            .data(Map.of("invoiceNumber", id))
-            .build());
-        return responses.bytes(pdf, "invoice-" + id + ".pdf");
-    }
-}
-```
+[`InvoiceController.java`](example-app/mvc/src/snippets/java/com/example/billing/InvoiceController.java) renders a PDF and answers it as a download on `GET /invoices/{id}.pdf`.
 
 The key selects the environment whose published copy of the project is rendered; the input carries no version. Every Poli Page org comes pre-provisioned with the `getting-started` project's `welcome` template in `sandbox`, so swap `billing`/`invoice` for `getting-started`/`welcome` to try it with a `pp_sandbox_…` key.
 
@@ -205,24 +162,7 @@ poli-page:
     enabled: false
 ```
 
-It has the lowest precedence. Spring answers an exception with the first `@ControllerAdvice`, in order, that has any matching `@ExceptionHandler`, not with the most specific one across advices. So any advice of yours that handles `PoliPageException` or a supertype (`Exception`, `RuntimeException`), ordered or not, normally answers SDK errors instead of the default handler. If you have such a catch-all and want to keep the SDK answer, handle `PoliPageException` in an advice ordered before it and delegate to the starter's handler. The injected `PoliPageExceptionHandler` is the stack's handler, so this works in MVC and WebFlux alike; in MVC it also removes PDF headers already on the response and never appends JSON to a response already sent:
-
-```java
-@RestControllerAdvice
-@Order(Ordered.HIGHEST_PRECEDENCE)
-class PoliPageErrors {
-    private final PoliPageExceptionHandler poliPage;
-
-    PoliPageErrors(PoliPageExceptionHandler poliPage) {
-        this.poliPage = poliPage;
-    }
-
-    @ExceptionHandler(PoliPageException.class)
-    ResponseEntity<ErrorPayload> handle(PoliPageException e) {
-        return poliPage.handlePoliPageException(e);
-    }
-}
-```
+It has the lowest precedence. Spring answers an exception with the first `@ControllerAdvice`, in order, that has any matching `@ExceptionHandler`, not with the most specific one across advices. So any advice of yours that handles `PoliPageException` or a supertype (`Exception`, `RuntimeException`), ordered or not, normally answers SDK errors instead of the default handler. If you have such a catch-all and want to keep the SDK answer, handle `PoliPageException` in an advice ordered before it and delegate to the starter's handler. The injected `PoliPageExceptionHandler` is the stack's handler, so this works in MVC and WebFlux alike; in MVC it also removes PDF headers already on the response and never appends JSON to a response already sent. [`PoliPageErrors.java`](example-app/mvc/src/snippets/java/com/example/billing/PoliPageErrors.java) is such an advice.
 
 Building your own answer from `e.toPayload()` instead skips that MVC clean-up.
 
@@ -240,28 +180,7 @@ You can also catch the SDK's exceptions in your controller. The categories you t
 - **Network / transport** — `PoliPageNetworkException` (no HTTP status). Connection failure, DNS, TLS, or timeout.
 - **Bad answer or local write** — a plain `PoliPageException`; match on `code()`. `PoliPageErrorCode.INVALID_RESPONSE` (`invalid_response`): a 2xx answer whose body is not JSON; `statusCode()` keeps the 2xx and `toPayload()` answers `502`. `PoliPageErrorCode.IO_ERROR` (`io_error`): `renderToFile` could not write the target, or `documents().verifyFile` could not read the file, with the `IOException` as `getCause()`. Neither is retried.
 
-Pattern-match exhaustively against the sealed hierarchy:
-
-```java
-try {
-    byte[] pdf = client.render().pdf(input);
-} catch (PoliPageAuthException e) {
-    // re-check POLI_PAGE_API_KEY
-    throw e;
-} catch (PoliPageRateLimitException e) {
-    // honour e.retryAfter()
-    throw e;
-} catch (PoliPageValidationException e) {
-    // surface e.code() to the user
-    throw e;
-} catch (PoliPageNetworkException e) {
-    // network/timeout — safe to retry the whole request
-    throw e;
-} catch (PoliPageException e) {
-    // anything else from the SDK (5xx)
-    throw e;
-}
-```
+[`HandlingErrors.java`](example-app/mvc/src/snippets/java/com/example/billing/HandlingErrors.java) tells them apart with one `catch` per category, against the sealed hierarchy.
 
 `PoliPageErrorEvent` fires for terminal failures in addition to the throw, so you can wire global alerting through a single `@EventListener` without controller-level boilerplate. See [Observability](https://poli-page.github.io/spring-boot/production/observability/).
 
@@ -275,7 +194,26 @@ export POLI_PAGE_API_KEY=pp_sandbox_…
 ./gradlew :example-app:webflux:bootRun    # http://localhost:8081
 ```
 
-See [example-app/README.md](example-app/README.md) for the full route map.
+Both apps answer these routes:
+
+| Route | What it does |
+|---|---|
+| `GET /render/pdf` | Renders a PDF and returns it inline |
+| `GET /render/stream` | Streams a PDF |
+| `GET /render/preview` | Returns the HTML preview of an input |
+| `POST /render/file` | Renders a PDF to a file on the server |
+| `POST /documents` | Renders and stores a document |
+| `GET /documents/{id}` | Redirects to the stored PDF |
+| `GET /documents/{id}/raw` | Returns the document's descriptor |
+| `GET /documents/{id}/preview` | Returns the stored HTML |
+| `GET /documents/{id}/thumbnails` | Returns page thumbnails |
+| `GET /documents/{id}/proof` | Returns the document's proof |
+| `GET /documents/{id}/verify` | Lists the documents that hold the same file |
+| `DELETE /documents/{id}` | Deletes the document |
+| `GET /me` | Tells who the API key is |
+| `GET /errors/not-found` | Shows the answer to an SDK error |
+
+See [example-app/README.md](example-app/README.md) for their query parameters.
 
 ## Going further
 

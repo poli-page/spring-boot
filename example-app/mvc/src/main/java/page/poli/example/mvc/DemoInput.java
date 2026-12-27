@@ -14,6 +14,7 @@ final class DemoInput {
   static final String DEFAULT_TEMPLATE = "welcome";
   static final String DEFAULT_NAME = "SDK Demo";
 
+  // #region input
   static RenderInput of(String project, String template, String name) {
     return RenderInput.builder()
         .project(project)
@@ -21,6 +22,8 @@ final class DemoInput {
         .data(Map.of("name", name))
         .build();
   }
+
+  // #endregion input
 
   private DemoInput() {}
 }

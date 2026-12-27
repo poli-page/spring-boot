@@ -3,7 +3,12 @@ title: Client access
 description: How the starter registers the PoliPageClient bean, which conditions gate it, and how to inject, override, disable and inspect it.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import autoConfiguration from '@repo/poli-page-spring-boot-autoconfigure/src/main/java/page/poli/sdk/spring/PoliPageAutoConfiguration.java?raw';
+import webMvcAutoConfiguration from '@repo/poli-page-spring-boot-starter/src/main/java/page/poli/sdk/spring/web/PoliPageWebMvcAutoConfiguration.java?raw';
+import myApplication from '@repo/example-app/mvc/src/snippets/java/com/example/billing/MyApplication.java?raw';
+import poliPageConfig from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageConfig.java?raw';
 
 Adding a starter to your build is enough to get a `PoliPageClient` bean. The starter uses the `@AutoConfiguration` annotation and an `AutoConfiguration.imports` file, the replacement for `spring.factories` since Spring Boot 2.7. Every bean the starter provides is conditional, so it never fights a configuration you already declared: a `@Bean PoliPageClient` of your own takes over silently.
 
@@ -45,36 +50,13 @@ The order between them is declared on the classes (`after = PoliPageAutoConfigur
 
 The client bean method passes only the options you set to the SDK builder, then builds the client and checks the key format (see [Key format warning](../configuration/#key-format-warning)):
 
-```java
-PoliPageClient.Builder builder = PoliPageClient.builder().apiKey(props.apiKey());
-if (props.baseUrl() != null) builder.baseUrl(props.baseUrl());
-if (props.requestTimeout() != null) builder.requestTimeout(props.requestTimeout());
-if (props.retries().maxRetries() != null) builder.maxRetries(props.retries().maxRetries());
-if (props.retries().delay() != null) builder.retryDelay(props.retries().delay());
-bridge.ifAvailable(eb -> {
-    builder.onRetry(eb::onRetry);
-    builder.onError(eb::onError);
-});
-```
+<Code code={region(autoConfiguration, 'client')} lang="java" />
 
 ### The MVC and WebFlux auto-configurations
 
 Each web starter has its own auto-configuration, gated on the runtime web stack:
 
-```java
-@AutoConfiguration(after = PoliPageAutoConfiguration.class)
-@ConditionalOnClass({PoliPageClient.class, RestController.class})
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@Import(PoliPageErrorHandlerConfiguration.class)
-public class PoliPageWebMvcAutoConfiguration {
-
-    @Bean
-    @ConditionalOnMissingBean
-    public PoliPageResponses poliPageResponses() {
-        return new PoliPageResponses();
-    }
-}
-```
+<Code code={region(webMvcAutoConfiguration, 'auto-configuration')} lang="java" />
 
 - **`@ConditionalOnWebApplication(type = SERVLET)`** activates `PoliPageResponses` only when Spring MVC is the runtime stack. `PoliPageWebFluxAutoConfiguration` uses `Type.REACTIVE` and registers `PoliPageReactiveResponses`, so the two never clash.
 - **The default error handler.** Each stack registers its `@RestControllerAdvice` subclass of `PoliPageExceptionHandler`: `PoliPageWebMvcExceptionHandler` or `PoliPageWebFluxExceptionHandler`. `@Import(PoliPageErrorHandlerConfiguration.class)` adds the Jackson module that keeps the error body's `null` fields. Both are `@ConditionalOnMissingBean` and switched off by `poli-page.error-handler.enabled=false`. See [Errors](../../production/errors/).
@@ -118,13 +100,7 @@ spring:
       - page.poli.sdk.spring.web.PoliPageWebMvcAutoConfiguration
 ```
 
-```java
-@SpringBootApplication(exclude = {
-    PoliPageAutoConfiguration.class,
-    PoliPageWebMvcAutoConfiguration.class,
-})
-public class MyApplication { }
-```
+<Code code={myApplication} lang="java" />
 
 The starter then ships no bean and `PoliPageProperties` is not bound. Use this when your app shares the JVM with the SDK but wires it by hand, in a `@Configuration` you ship yourself.
 
@@ -164,19 +140,7 @@ If the starter does not activate, look here first. Usually the SDK jar is missin
 
 ## Example
 
-```java
-@Configuration
-public class PoliPageConfig {
-
-    @Bean
-    PoliPageClient poliPageClient(PoliPageProperties props, Sentry sentry) {
-        return PoliPageClient.builder()
-            .apiKey(props.apiKey())
-            .onError(t -> sentry.captureException(t))
-            .build();
-    }
-}
-```
+<Code code={poliPageConfig} lang="java" />
 
 ## See also
 

@@ -48,6 +48,12 @@ Every `impl` case must pass, and there is no skip list. Without `POLI_CONTRACT` 
 
 `ContractTest` also checks the app's `demo-manifest.json`: its calls must be the contract's demo routes (`implDemo`, the file helper's route and `GET /errors/not-found`), none missing and none extra. The check is the contract repository's `check-consumer.py manifest`, downloaded at the commit `api-contract.pin` names. These tests, and `ContractSuiteTest` in `poli-page-spring-boot-autoconfigure`, therefore also need `curl`, `python3` and access to `raw.githubusercontent.com`.
 
+The MVC app's `ContractTest` also runs `check-consumer.py docs`: the README and the docs must name every demo route of the contract (`implDemo`), and the CHANGELOG needs an "Unreleased" entry when the pin has moved since the last release. The check reads the git history, so the test needs `git` and fetches the full history of a shallow clone.
+
+### Docs snippets
+
+The README and the concept pages hold no Java or Kotlin of their own. A page embeds a file, or the lines of it between `// #region name` and `// #endregion name`, with Starlight's `<Code>` component and `docs/src/snippet.js`. Code that only the docs need goes in `example-app/<mvc|webflux>/src/snippets/java`, which the tests compile. `DocsSnippetsTest` checks the fences, the embedded files and regions, and the README's links.
+
 ### Integration tests
 
 Integration tests run only when `POLI_PAGE_API_KEY` is a sandbox key (`pp_sandbox_…`). They are skipped when it is unset, so PR contributors without a key can still get a green local run, and when it belongs to any other environment, so they never render into a counted one.

@@ -27,7 +27,8 @@ import page.poli.sdk.spring.contract.ContractSuite;
  * that answers each case's responses, through the starter's {@code poli-page.base-url}, and the
  * app's answer and the SDK's requests are compared with the case. Run with {@code
  * POLI_CONTRACT=<path to contract.json>}: every case must pass, and the test fails without it. The
- * app's demo manifest is held to the same contract's demo routes.
+ * app's demo manifest is held to the same contract's demo routes, and so are the repository's
+ * README and docs pages (here only: the WebFlux app's run would check the same files).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -51,6 +52,11 @@ class ContractTest {
   @Test
   void demoManifestMakesTheContractsDemoCalls() throws Exception {
     ContractSuite.checkDemoManifest(Path.of("src/main/resources/static/demo-manifest.json"));
+  }
+
+  @Test
+  void readmeAndDocsNameTheContractsDemoRoutes() throws Exception {
+    ContractSuite.checkDocs();
   }
 
   @TestFactory

@@ -37,6 +37,7 @@ public class RenderController {
         outputFile.isBlank() ? outputPath(Path.of("")) : Path.of(outputFile).toAbsolutePath();
   }
 
+  // #region pdf
   @GetMapping("/pdf")
   public Mono<ResponseEntity<byte[]>> pdf(
       @RequestParam(defaultValue = DemoInput.PROJECT) String project,
@@ -46,6 +47,9 @@ public class RenderController {
     return responses.bytes(f, "welcome.pdf", true);
   }
 
+  // #endregion pdf
+
+  // #region stream
   @GetMapping("/stream")
   public Mono<ResponseEntity<Flux<DataBuffer>>> stream(
       @RequestParam(defaultValue = DemoInput.PROJECT) String project,
@@ -55,6 +59,8 @@ public class RenderController {
         client.renderAsync().pdfStream(DemoInput.of(project, template, name));
     return responses.stream(f, "welcome.pdf", true);
   }
+
+  // #endregion stream
 
   @GetMapping("/preview")
   public Mono<ResponseEntity<String>> preview(

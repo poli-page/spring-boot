@@ -36,6 +36,7 @@ import page.poli.sdk.spring.validation.DurationRange;
  * @param events ApplicationEvent bridge toggle
  * @param errorHandler error-handler toggle
  */
+// #region record
 @ConfigurationProperties("poli-page")
 @Validated
 public record PoliPageProperties(
@@ -47,6 +48,7 @@ public record PoliPageProperties(
     @Valid @DefaultValue Metrics metrics,
     @Valid @DefaultValue Events events,
     @Valid @DefaultValue ErrorHandler errorHandler) {
+  // #endregion record
 
   /**
    * Retry-policy options.

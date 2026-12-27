@@ -78,12 +78,14 @@ public final class PoliPageResponses {
   public ResponseEntity<StreamingResponseBody> stream(
       InputStream stream, String filename, boolean inline) {
     HttpHeaders headers = pdfHeaders(filename, inline);
+    // #region body
     StreamingResponseBody body =
         output -> {
           try (InputStream owned = stream) {
             owned.transferTo(output);
           }
         };
+    // #endregion body
     return ResponseEntity.ok().headers(headers).body(body);
   }
 

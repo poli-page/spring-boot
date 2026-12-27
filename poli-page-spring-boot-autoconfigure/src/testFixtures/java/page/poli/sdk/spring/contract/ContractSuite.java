@@ -33,7 +33,8 @@ import page.poli.sdk.spring.TestKeys;
  * api-contract.pin} names). Without it the suite fails. Every {@code impl} case must pass: the last
  * test compares the ids that passed with the contract's {@code impl} ids.
  *
- * <p>{@link #checkDemoManifest(Path)} holds an app's demo manifest to the contract's demo routes.
+ * <p>{@link #checkDemoManifest(Path)} holds an app's demo manifest to the contract's demo routes,
+ * and {@link #checkDocs()} holds the repository's documentation to them.
  */
 public final class ContractSuite {
 
@@ -136,12 +137,45 @@ public final class ContractSuite {
       throws IOException, InterruptedException {
     requireContract(contractPath);
     run(
+        Path.of(""),
         Map.of("POLI_CONTRACT", contractPath),
         "python3",
         "-I",
         checkScript().toString(),
         "manifest",
         manifest.toString());
+  }
+
+  /**
+   * Fails unless the repository's {@code README.md} and docs pages name every {@code implDemo}
+   * route of the contract, and its CHANGELOG has an "Unreleased" entry when {@code
+   * api-contract.pin} moved since the last release. The check is {@code check-consumer.py docs},
+   * fetched and run as for {@link #checkDemoManifest(Path)}. It reads the release tags, so it first
+   * fetches the history and the tags of a shallow clone, and then also needs {@code git}.
+   *
+   * @throws AssertionError listing each thing that is not documented
+   * @throws IOException when a command cannot be started
+   * @throws InterruptedException when interrupted while a command runs
+   */
+  public static void checkDocs() throws IOException, InterruptedException {
+    checkDocs(System.getenv("POLI_CONTRACT"), repositoryRoot());
+  }
+
+  static void checkDocs(String contractPath, Path repository)
+      throws IOException, InterruptedException {
+    requireContract(contractPath);
+    String shallow = run(repository, Map.of(), "git", "rev-parse", "--is-shallow-repository");
+    if (shallow.trim().equals("true")) {
+      run(repository, Map.of(), "git", "fetch", "--unshallow", "--tags", "--force");
+    }
+    // The script runs in the repository, where a relative contract path would name another file.
+    run(
+        repository,
+        Map.of("POLI_CONTRACT", Path.of(contractPath).toAbsolutePath().toString()),
+        "python3",
+        "-I",
+        checkScript().toString(),
+        "docs");
   }
 
   /** The script's URL at the commit that the pin's first line names, never at a tag or branch. */
@@ -157,28 +191,49 @@ public final class ContractSuite {
   /** The check script, downloaded once per test run. */
   private static synchronized Path checkScript() throws IOException, InterruptedException {
     if (checkScript == null) {
-      // Tests run in their module's folder; the pin is at the repository root.
-      Path root = Path.of("").toAbsolutePath();
-      while (root != null && !Files.isRegularFile(root.resolve("api-contract.pin"))) {
-        root = root.getParent();
-      }
-      if (root == null) {
-        throw new AssertionError("api-contract.pin is not in this folder or one above it");
-      }
       String pin =
-          Files.readString(root.resolve("api-contract.pin")).lines().findFirst().orElse("");
+          Files.readString(repositoryRoot().resolve("api-contract.pin"))
+              .lines()
+              .findFirst()
+              .orElse("");
       Path script = Files.createTempFile("check-consumer", ".py");
       script.toFile().deleteOnExit();
-      run(Map.of(), "curl", "-fsSL", "--retry", "3", "-o", script.toString(), checkScriptUrl(pin));
+      run(
+          Path.of(""),
+          Map.of(),
+          "curl",
+          "-fsSL",
+          "--retry",
+          "3",
+          "-o",
+          script.toString(),
+          checkScriptUrl(pin));
       checkScript = script;
     }
     return checkScript;
   }
 
-  /** Runs a command, and fails with what it printed unless it exits 0. */
-  private static void run(Map<String, String> environment, String... command)
+  /** Tests run in their module's folder; the pin is at the repository root. */
+  private static Path repositoryRoot() {
+    Path root = Path.of("").toAbsolutePath();
+    while (root != null && !Files.isRegularFile(root.resolve("api-contract.pin"))) {
+      root = root.getParent();
+    }
+    if (root == null) {
+      throw new AssertionError("api-contract.pin is not in this folder or one above it");
+    }
+    return root;
+  }
+
+  /** Runs a command in a folder: returns what it printed, and fails with it unless it exits 0. */
+  static String run(Path directory, Map<String, String> environment, String... command)
       throws IOException, InterruptedException {
-    ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+    ProcessBuilder builder =
+        new ProcessBuilder(command)
+            .directory(directory.toAbsolutePath().toFile())
+            .redirectErrorStream(true);
+    // Set inside a git hook, these would point git at another repository than the folder's.
+    builder.environment().keySet().removeAll(Set.of("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"));
     builder.environment().putAll(environment);
     Process process = builder.start();
     String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
@@ -186,6 +241,7 @@ public final class ContractSuite {
     if (exit != 0) {
       throw new AssertionError(String.join(" ", command) + " exited with " + exit + ":\n" + output);
     }
+    return output;
   }
 
   private static void requireContract(String path) {

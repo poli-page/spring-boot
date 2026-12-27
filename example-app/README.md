@@ -89,6 +89,7 @@ curl -s http://localhost:8080/errors/not-found | jq           # 404 TEMPLATE_NOT
 
 ## What's not here (and why)
 
-- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API, runs the API contract's `impl` cases and checks its demo manifest against the contract (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)). The MVC app also tests its query parameters (`DemoTest`).
+- **Few tests**: this is a demo app, not a tested artifact. Test coverage lives in the starter modules; each app tests its `GET /errors/not-found` answer against a stubbed API, runs the API contract's `impl` cases and checks its demo manifest against the contract (`ContractTest`, see [CONTRIBUTING.md](../CONTRIBUTING.md#contract-tests)). The MVC app also tests its query parameters (`DemoTest`), that the README and the docs name the contract's demo routes (`ContractTest`), and the snippets they embed (`DocsSnippetsTest`).
+- **Snippets are not part of the apps**: the classes under `src/snippets/java` are the ones the README and the docs show. The tests compile them; no jar holds them. The pages also embed the regions marked `// #region` in the apps' sources.
 - **No deployment manifest** (Dockerfile, Kubernetes YAML): the example is meant for local exploration.
 - **No security**: the endpoints are wide open — production apps would gate them behind their normal auth layer.

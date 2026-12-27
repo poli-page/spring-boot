@@ -52,11 +52,14 @@ public class DocumentController {
    */
   public record StoredDocument(String id, @JsonUnwrapped DocumentDescriptor descriptor) {}
 
+  // #region redirect
   @GetMapping("/{id}")
   public Mono<ResponseEntity<Void>> redirect(@PathVariable String id) {
     CompletableFuture<DocumentDescriptor> f = client.documentsAsync().get(id);
     return responses.documentRedirect(f);
   }
+
+  // #endregion redirect
 
   @GetMapping("/{id}/raw")
   public Mono<DocumentDescriptor> raw(@PathVariable String id) {
@@ -104,10 +107,13 @@ public class DocumentController {
             .body(Map.of("code", "INVALID_PARAMETER", "status", 400, "message", message)));
   }
 
+  // #region preview
   @GetMapping("/{id}/preview")
   public Mono<ResponseEntity<String>> preview(@PathVariable String id) {
     return responses.previewFromDocument(client.documentsAsync().preview(id));
   }
+
+  // #endregion preview
 
   @GetMapping("/{id}/proof")
   public Mono<DocumentProofResult> proof(@PathVariable String id) {

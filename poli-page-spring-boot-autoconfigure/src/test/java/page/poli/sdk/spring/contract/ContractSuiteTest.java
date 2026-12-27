@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterAll;
@@ -145,6 +146,11 @@ class ContractSuiteTest {
                     "auth.whoami": {"method": "GET", "path": "/me"}}}
       """;
 
+  private static final String DEMO_CONTRACT_ME =
+      """
+      {"formatVersion": 4, "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
+      """;
+
   @ParameterizedTest(name = "added {0}, dropped {1}: {2}")
   @CsvSource(
       nullValues = "null",
@@ -206,10 +212,75 @@ class ContractSuiteTest {
 
   @ParameterizedTest(name = "POLI_CONTRACT={0}")
   @NullAndEmptySource
-  void theManifestCheckFailsWithoutAContract(String path) {
-    assertThatThrownBy(() -> ContractSuite.checkDemoManifest(path, dir))
-        .isInstanceOf(AssertionError.class)
-        .hasMessageContaining("POLI_CONTRACT is not set");
+  void theScriptChecksFailWithoutAContract(String path) {
+    for (ThrowingCallable check :
+        List.<ThrowingCallable>of(
+            () -> ContractSuite.checkDemoManifest(path, dir),
+            () -> ContractSuite.checkDocs(path, dir))) {
+      assertThatThrownBy(check)
+          .isInstanceOf(AssertionError.class)
+          .hasMessageContaining("POLI_CONTRACT is not set");
+    }
+  }
+
+  private static void git(Path repository, String... arguments) throws Exception {
+    List<String> command =
+        new ArrayList<>(
+            List.of(
+                "git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"));
+    command.addAll(List.of(arguments));
+    ContractSuite.run(repository, Map.of(), command.toArray(String[]::new));
+  }
+
+  /** A committed integration repository whose README and docs page hold these texts. */
+  private Path repository(String readme, String page) throws Exception {
+    Path repository = Files.createDirectory(dir.resolve("repository"));
+    Files.createDirectories(repository.resolve("docs/src/content/docs"));
+    // The script takes a repository with an example-app folder for an integration.
+    Files.writeString(
+        Files.createDirectories(repository.resolve("example-app")).resolve("README.md"), "");
+    Files.writeString(repository.resolve("README.md"), readme);
+    Files.writeString(repository.resolve("docs/src/content/docs/api.mdx"), page);
+    Files.writeString(repository.resolve("api-contract.pin"), "a".repeat(40) + " v0.1.0\n");
+    Files.writeString(repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- First.\n");
+    git(repository, "init", "--quiet");
+    git(repository, "add", "-A");
+    git(repository, "commit", "--quiet", "-m", "one");
+    git(repository, "commit", "--quiet", "--allow-empty", "-m", "two");
+    return repository;
+  }
+
+  @ParameterizedTest(name = "README {0}, docs {1}, shallow {2}: {3}")
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "null",
+      textBlock =
+          """
+          GET /me | GET /me | false | null
+          GET /me | GET /me | true  | null
+          nothing | GET /me | false | README.md: GET /me is not documented
+          GET /me | nothing | true  | docs/src/content/docs: GET /me is not documented
+          """)
+  void everyDemoRouteMustBeInTheReadmeAndTheDocs(
+      String readme, String page, boolean shallow, String problem) throws Exception {
+    Path repository = repository(readme, page);
+    if (shallow) {
+      Path clone = dir.resolve("clone");
+      git(dir, "clone", "--quiet", "--depth", "1", repository.toUri().toString(), clone.toString());
+      repository = clone;
+    }
+    Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
+    // A relative path still names the contract, though the script runs in the repository.
+    String contractPath = Path.of("").toAbsolutePath().relativize(contract).toString();
+    Path checked = repository;
+
+    ThrowingCallable check = () -> ContractSuite.checkDocs(contractPath, checked);
+
+    if (problem == null) {
+      assertThatCode(check).doesNotThrowAnyException();
+    } else {
+      assertThatThrownBy(check).isInstanceOf(AssertionError.class).hasMessageContaining(problem);
+    }
   }
 
   @ParameterizedTest(name = "format {0}, case kind {1}")
