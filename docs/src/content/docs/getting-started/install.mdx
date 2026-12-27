@@ -26,17 +26,7 @@ Pick the artifact that matches your web stack. The MVC starter brings `spring-bo
 </dependency>
 ```
 
-With Gradle (Kotlin DSL):
-
-```kotlin
-implementation("page.poli:poli-page-spring-boot-starter:0.17.0")
-```
-
-For a reactive WebFlux app, swap the artifact id:
-
-```kotlin
-implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")
-```
+With Gradle (Kotlin DSL), add `implementation("page.poli:poli-page-spring-boot-starter:0.17.0")`. For a reactive WebFlux app, swap the artifact id: `implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")`.
 
 Both starters depend on `page.poli:sdk:0.17.0`, which comes with them. To take a later `0.17.x` patch of the SDK before the starter moves to it, declare `page.poli:sdk` with that version in your own build. An SDK of another minor (`0.18.x`) goes with the starter of that minor.
 
@@ -73,12 +63,7 @@ poli-page:
   api-key: ${POLI_PAGE_API_KEY}
 ```
 
-```kotlin
-// build.gradle.kts
-dependencies {
-    implementation("page.poli:poli-page-spring-boot-starter:0.17.0")
-}
-```
+In `build.gradle.kts`, the `dependencies` block holds `implementation("page.poli:poli-page-spring-boot-starter:0.17.0")`.
 
 ## See also
 

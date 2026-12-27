@@ -3,6 +3,12 @@ title: Errors
 description: How SDK errors surface in Spring Boot - the default error handler, its status mapping, replacing it, and catching PoliPageException yourself.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import handling from '@repo/example-app/mvc/src/snippets/java/com/example/billing/HandlingErrors.java?raw';
+import advice from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageErrors.java?raw';
+import controller from '@repo/example-app/mvc/src/snippets/java/com/example/billing/InvoiceController.java?raw';
+
 The SDK throws `page.poli.sdk.exception.PoliPageException`, or a subclass from its sealed hierarchy, when a call fails. Both starters register a default error handler that answers such an error as JSON, so a controller without a `try` block still returns a useful body.
 
 ## The error
@@ -17,26 +23,7 @@ You can catch the SDK's exceptions in your own code. These are the categories yo
 
 Match exhaustively against the sealed hierarchy:
 
-```java
-try {
-    byte[] pdf = client.render().pdf(input);
-} catch (PoliPageAuthException e) {
-    // re-check POLI_PAGE_API_KEY
-    throw e;
-} catch (PoliPageRateLimitException e) {
-    // honour e.retryAfter()
-    throw e;
-} catch (PoliPageValidationException e) {
-    // surface e.code() to the user
-    throw e;
-} catch (PoliPageNetworkException e) {
-    // network or timeout: safe to retry the whole request
-    throw e;
-} catch (PoliPageException e) {
-    // anything else from the SDK (5xx)
-    throw e;
-}
-```
+<Code code={region(handling, 'handling')} lang="java" />
 
 `PoliPageErrorEvent` fires for terminal failures in addition to the throw, so you can wire global alerting through a single `@EventListener` without per-controller code. See [Observability](../observability/).
 
@@ -69,22 +56,7 @@ It has the lowest precedence (`Ordered.LOWEST_PRECEDENCE`). Spring answers an ex
 
 If you have such a catch-all and want to keep the SDK answer, handle `PoliPageException` in an advice ordered before it and delegate to the starter's handler. The injected `PoliPageExceptionHandler` is the handler of your stack, so this works in MVC and WebFlux alike. In MVC it also removes the PDF headers already on the response and never appends JSON to a response already sent:
 
-```java
-@RestControllerAdvice
-@Order(Ordered.HIGHEST_PRECEDENCE)
-class PoliPageErrors {
-    private final PoliPageExceptionHandler poliPage;
-
-    PoliPageErrors(PoliPageExceptionHandler poliPage) {
-        this.poliPage = poliPage;
-    }
-
-    @ExceptionHandler(PoliPageException.class)
-    ResponseEntity<ErrorPayload> handle(PoliPageException e) {
-        return poliPage.handlePoliPageException(e);
-    }
-}
-```
+<Code code={advice} lang="java" />
 
 Building your own answer from `e.toPayload()` instead skips that MVC clean-up.
 
@@ -94,31 +66,9 @@ In MVC, a subclass of `PoliPageWebMvcExceptionHandler` overrides the two-argumen
 
 ## Example
 
-```java
-@RestController
-public class InvoiceController {
+A `PoliPageException` thrown in this controller is answered by the default error handler, as `{"code":"…","message":"…","status":404,"requestId":"…"}`.
 
-    private final PoliPageClient client;
-    private final PoliPageResponses responses;
-
-    public InvoiceController(PoliPageClient client, PoliPageResponses responses) {
-        this.client = client;
-        this.responses = responses;
-    }
-
-    // A PoliPageException thrown here is answered by the default error handler:
-    // {"code":"...","message":"...","status":404,"requestId":"..."}
-    @GetMapping("/invoices/{id}.pdf")
-    public ResponseEntity<byte[]> invoice(@PathVariable String id) {
-        byte[] pdf = client.render().pdf(RenderInput.builder()
-            .project("billing")
-            .template("invoice")
-            .data(Map.of("invoiceNumber", id))
-            .build());
-        return responses.bytes(pdf, "invoice-" + id + ".pdf");
-    }
-}
-```
+<Code code={region(controller, 'invoice-controller')} lang="java" />
 
 ## See also
 

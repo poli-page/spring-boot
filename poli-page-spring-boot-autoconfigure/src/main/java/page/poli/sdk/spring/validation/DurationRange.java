@@ -14,6 +14,7 @@ import java.lang.annotation.Target;
  * range bounds are expressed in milliseconds for portability across {@code seconds}, {@code
  * minutes}, and {@code hours} units in {@code application.yml}.
  */
+// #region annotation
 @Target({ElementType.RECORD_COMPONENT, ElementType.FIELD, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = DurationRangeValidator.class)
@@ -31,3 +32,4 @@ public @interface DurationRange {
 
   Class<? extends Payload>[] payload() default {};
 }
+// #endregion annotation

@@ -18,12 +18,22 @@ dependencies {
 }
 
 // The classes the README and the docs embed (src/snippets): the tests compile them, so they keep
-// up with the starter, and no jar holds them.
+// up with the starter, and no jar holds them. The testing page's snippets are tests, so they compile
+// against the test classpath; they are not run.
 val sourceSets = the<SourceSetContainer>()
 val snippets: SourceSet =
     sourceSets.create("snippets") {
-        compileClasspath += sourceSets["main"].compileClasspath
+        compileClasspath += sourceSets["test"].compileClasspath
     }
+
+// For the @TransactionalEventListener of the observability page.
+dependencies { "snippetsCompileOnly"("org.springframework:spring-tx") }
+
+// @MockitoBean is new in Spring Boot 3.4: CI's 3.4 cells compile the test that uses it.
+val springBootVersion = rootProject.properties["springBootVersion"] as String
+if (springBootVersion.startsWith("3.2.") || springBootVersion.startsWith("3.3.")) {
+    snippets.java.exclude("**/InvoiceControllerTest.java")
+}
 
 tasks.named("test") { dependsOn(snippets.compileJavaTaskName) }
 
