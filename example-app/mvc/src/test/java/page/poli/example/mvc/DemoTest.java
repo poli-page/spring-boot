@@ -145,6 +145,20 @@ class DemoTest {
     assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
   }
 
+  /** The kit leaves out, without an error, a call whose group it does not list. */
+  @Test
+  void theKitShowsEveryGroupOfTheManifest() throws Exception {
+    List<String> groups = JsonPath.read(resource("demo-manifest.json"), "$.calls[*].group");
+    String shown =
+        resource("poli-demo/demo.js")
+            .lines()
+            .filter(line -> line.startsWith("const GROUPS = "))
+            .findFirst()
+            .orElseThrow();
+
+    assertThat(groups).allSatisfy(group -> assertThat(shown).contains("'" + group + "'"));
+  }
+
   private static final Pattern NEXT_MAPPING = Pattern.compile("@\\w*Mapping\\b");
 
   private static String manifestField(String id, String field) throws Exception {

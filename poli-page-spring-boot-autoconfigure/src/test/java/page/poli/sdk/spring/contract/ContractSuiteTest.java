@@ -151,8 +151,8 @@ class ContractSuiteTest {
       textBlock =
           """
           null,   null, null
-          /extra, null, not in the contract: render().pdf() GET /extra
-          null,   /me,  missing: auth.whoami GET /me
+          /extra, null, GET /extra
+          null,   /me,  GET /me
           """)
   void aDemoManifestMustMakeExactlyTheContractsDemoCalls(
       String added, String dropped, String problem) throws Exception {

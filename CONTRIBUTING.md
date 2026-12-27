@@ -46,7 +46,7 @@ Per-module:
 
 Every `impl` case must pass, and there is no skip list. Without `POLI_CONTRACT` the two tests fail, so `./gradlew test` and `./gradlew build` need it too.
 
-`ContractTest` also checks the app's `demo-manifest.json`: its calls must be the contract's demo routes (`policy.implDemo`, the file helper's route and `GET /errors/not-found`), none missing and none extra. The check is the contract repository's `check-consumer.py manifest`, downloaded at the commit `api-contract.pin` names, so these tests also need `curl`, `python3` and access to `raw.githubusercontent.com`.
+`ContractTest` also checks the app's `demo-manifest.json`: its calls must be the contract's demo routes (`implDemo`, the file helper's route and `GET /errors/not-found`), none missing and none extra. The check is the contract repository's `check-consumer.py manifest`, downloaded at the commit `api-contract.pin` names. These tests, and `ContractSuiteTest` in `poli-page-spring-boot-autoconfigure`, therefore also need `curl`, `python3` and access to `raw.githubusercontent.com`.
 
 ### Integration tests
 
