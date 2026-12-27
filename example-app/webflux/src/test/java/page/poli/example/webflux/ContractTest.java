@@ -3,9 +3,8 @@ package page.poli.example.webflux;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +21,7 @@ import page.poli.sdk.spring.contract.ContractSuite;
  * The API contract's {@code impl} cases against this example app: its SDK points at a local server
  * that answers each case's responses, through the starter's {@code poli-page.base-url}, and the
  * app's answer and the SDK's requests are compared with the case. Run with {@code
- * POLI_CONTRACT=<path to contract.json>}; skip-listed cases are in {@code contract-skip.json}.
+ * POLI_CONTRACT=<path to contract.json>}: every case must pass, and the test fails without it.
  */
 @SpringBootTest
 @AutoConfigureWebTestClient
@@ -43,16 +42,11 @@ class ContractTest {
 
   @Autowired WebTestClient web;
 
-  static List<ContractSuite.Row> implCases() {
-    return ContractSuite.rows(ContractTest.class);
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @MethodSource("implCases")
-  void implCase(ContractSuite.Row row) throws Exception {
+  @TestFactory
+  List<DynamicTest> implCases() {
     // The cases that fail every attempt wait out the SDK's default retry delays.
     WebTestClient client = web.mutate().responseTimeout(Duration.ofSeconds(60)).build();
-    row.run(
+    return ContractSuite.tests(
         api,
         (method, path) -> {
           EntityExchangeResult<byte[]> result =
@@ -70,10 +64,5 @@ class ContractTest {
               headers.getFirst(HttpHeaders.CONTENT_TYPE),
               body == null ? new byte[0] : body);
         });
-  }
-
-  @Test
-  void skipListNamesOnlyContractCases() {
-    ContractSuite.checkSkipList(ContractTest.class);
   }
 }

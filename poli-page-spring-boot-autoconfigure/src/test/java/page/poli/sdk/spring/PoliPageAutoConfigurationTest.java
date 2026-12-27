@@ -205,6 +205,13 @@ class PoliPageAutoConfigurationTest {
   }
 
   @Test
+  void registersDocumentModule() {
+    runner
+        .withPropertyValues("poli-page.api-key=" + SANDBOX_KEY)
+        .run(context -> assertThat(context).hasSingleBean(PoliPageDocumentModule.class));
+  }
+
+  @Test
   void registersEventBridgeByDefault() {
     runner
         .withPropertyValues("poli-page.api-key=" + SANDBOX_KEY)

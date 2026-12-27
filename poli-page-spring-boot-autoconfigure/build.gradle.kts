@@ -5,7 +5,8 @@ plugins {
 description = "Common auto-configuration for the Poli Page Spring Boot starter (MVC + WebFlux share this)"
 
 dependencies {
-    api("page.poli:sdk:0.19.0")
+    // Built from the sdk-java commit in sdk.pin (see the root build.gradle.kts).
+    api("page.poli:sdk:0.29.0")
     api("org.springframework.boot:spring-boot-autoconfigure")
     // Bean Validation for PoliPageProperties. Not optional: without a provider, Spring Boot skips
     // the @Validated binding checks (the app starts with request-timeout=700s), and an app that

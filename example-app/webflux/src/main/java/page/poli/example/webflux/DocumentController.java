@@ -13,8 +13,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import page.poli.sdk.PoliPageClient;
 import page.poli.sdk.model.DocumentDescriptor;
+import page.poli.sdk.model.DocumentProofResult;
 import page.poli.sdk.model.ThumbnailFormat;
 import page.poli.sdk.model.ThumbnailOptions;
+import page.poli.sdk.model.VerifyResult;
 import page.poli.sdk.spring.reactive.PoliPageReactiveResponses;
 import reactor.core.publisher.Mono;
 
@@ -105,6 +107,18 @@ public class DocumentController {
   @GetMapping("/{id}/preview")
   public Mono<ResponseEntity<String>> preview(@PathVariable String id) {
     return responses.previewFromDocument(client.documentsAsync().preview(id));
+  }
+
+  @GetMapping("/{id}/proof")
+  public Mono<DocumentProofResult> proof(@PathVariable String id) {
+    return Mono.fromFuture(client.documentsAsync().proof(id));
+  }
+
+  /** Looks up the stored document's own hash: which documents hold the same file. */
+  @GetMapping("/{id}/verify")
+  public Mono<VerifyResult> verify(@PathVariable String id) {
+    return Mono.fromFuture(client.documentsAsync().get(id))
+        .flatMap(doc -> Mono.fromFuture(client.documentsAsync().verify(doc.sha256())));
   }
 
   @DeleteMapping("/{id}")

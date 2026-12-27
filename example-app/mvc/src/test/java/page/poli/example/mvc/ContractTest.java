@@ -1,12 +1,12 @@
 package page.poli.example.mvc;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +16,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import page.poli.sdk.spring.contract.ContractMockServer;
 import page.poli.sdk.spring.contract.ContractSuite;
 
@@ -23,7 +24,7 @@ import page.poli.sdk.spring.contract.ContractSuite;
  * The API contract's {@code impl} cases against this example app: its SDK points at a local server
  * that answers each case's responses, through the starter's {@code poli-page.base-url}, and the
  * app's answer and the SDK's requests are compared with the case. Run with {@code
- * POLI_CONTRACT=<path to contract.json>}; skip-listed cases are in {@code contract-skip.json}.
+ * POLI_CONTRACT=<path to contract.json>}: every case must pass, and the test fails without it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,28 +45,22 @@ class ContractTest {
 
   @Autowired MockMvc mvc;
 
-  static List<ContractSuite.Row> implCases() {
-    return ContractSuite.rows(ContractTest.class);
-  }
-
-  @ParameterizedTest(name = "{0}")
-  @MethodSource("implCases")
-  void implCase(ContractSuite.Row row) throws Exception {
-    row.run(
+  @TestFactory
+  List<DynamicTest> implCases() {
+    return ContractSuite.tests(
         api,
         (method, path) -> {
-          MockHttpServletResponse response =
-              mvc.perform(request(HttpMethod.valueOf(method), path)).andReturn().getResponse();
+          MvcResult result = mvc.perform(request(HttpMethod.valueOf(method), path)).andReturn();
+          // A streamed body is written on an async dispatch.
+          if (result.getRequest().isAsyncStarted()) {
+            result = mvc.perform(asyncDispatch(result)).andReturn();
+          }
+          MockHttpServletResponse response = result.getResponse();
           return new ContractSuite.AppAnswer(
               response.getStatus(),
               response.getHeader(HttpHeaders.LOCATION),
               response.getContentType(),
               response.getContentAsByteArray());
         });
-  }
-
-  @Test
-  void skipListNamesOnlyContractCases() {
-    ContractSuite.checkSkipList(ContractTest.class);
   }
 }

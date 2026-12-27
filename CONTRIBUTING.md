@@ -4,7 +4,7 @@ Thanks for your interest in improving this starter. This guide covers setup, tes
 
 ## Setup
 
-The build resolves every dependency, the SDK `page.poli:sdk:0.19.0` included, from Maven Central.
+The build resolves every dependency from Maven Central, except the SDK `page.poli:sdk`: it is built from the [sdk-java](https://github.com/poli-page/sdk-java) commit that `sdk.pin` names and installed in your local Maven repository. The first build of a commit needs git and network access; its log is `build/sdk-java.log`. The file `page/poli/sdk/sdk.commit` in that repository records the installed commit: delete it to build the SDK again, for example after installing another build of the same version.
 
 Set `POLI_PAGE_API_KEY` to a sandbox key before running integration tests:
 
@@ -36,7 +36,7 @@ Per-module:
 POLI_CONTRACT=<path to contract.json> ./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test
 ```
 
-Without `POLI_CONTRACT` they are skipped locally and fail under CI. A case that may fail is listed, with its reason, in the app's `src/test/resources/page/poli/example/<app>/contract-skip.json`; a listed case that passes fails the run.
+Every `impl` case must pass, and there is no skip list. Without `POLI_CONTRACT` the two tests fail, so `./gradlew test` and `./gradlew build` need it too.
 
 ### Integration tests
 

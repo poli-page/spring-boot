@@ -37,9 +37,11 @@ Open the URL in a browser. Both apps serve the shared Poli Page demo explorer: p
 8. **Delete** — `DELETE /documents/{id}` returns 204
 9. **Error surface** — `GET /errors/not-found` renders `getting-started` with template `does-not-exist` and data `{}`, and answers `404` with the typed exception JSON: `code` (`TEMPLATE_NOT_FOUND`), `status`, `message` and `requestId`
 
+The API contract tests also call `GET /render/preview` (HTML preview of the same input), `GET /documents/{id}/proof`, `GET /documents/{id}/verify` (the documents that hold the same file as this one) and `GET /me` (who the API key is). The demo page does not list them.
+
 ## Query parameters
 
-In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `POST /render/file`) and `POST /documents` take three optional query parameters:
+In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `GET /render/preview`, `POST /render/file`) and `POST /documents` take three optional query parameters:
 
 | Parameter | Default |
 |---|---|
