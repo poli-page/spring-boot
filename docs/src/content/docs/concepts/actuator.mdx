@@ -3,7 +3,9 @@ title: Actuator
 description: Expose Poli Page reachability on /actuator/health and publish three Micrometer meters for retries and errors, with Prometheus and alerting examples.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import gradle from '@repo/example-app/mvc/build.gradle.kts?raw';
 
 Spring Boot Actuator is the usual surface for "is this service healthy?". The starter contributes a `HealthIndicator` named `poliPage` and a Micrometer `MeterBinder` that registers three meters with bounded tag cardinality. Both are conditional: they need Actuator or Micrometer on the classpath and stay on until you switch them off, so they cost nothing if you do not use them.
 
@@ -13,10 +15,7 @@ The health indicator calls a dedicated lightweight endpoint, `GET /v1/health`, w
 
 Add Actuator if your app does not have it yet:
 
-```kotlin
-// build.gradle.kts
-implementation("org.springframework.boot:spring-boot-starter-actuator")
-```
+<Code code={region(gradle, 'actuator')} lang="kotlin" title="build.gradle.kts" />
 
 The auto-configuration then registers `PoliPageHealthIndicator`, gated on `@ConditionalOnClass(HealthIndicator.class)` and on `poli-page.health.enabled`. It probes `/v1/health` under `poli-page.base-url` (or `https://api.poli.page`), waits at most 2 seconds for the probe, and reports:
 
@@ -125,9 +124,7 @@ Because the meters listen to the events, `poli-page.events.enabled=false` leaves
 
 Add the Prometheus registry:
 
-```kotlin
-implementation("io.micrometer:micrometer-registry-prometheus")
-```
+<Code code={region(gradle, 'prometheus')} lang="kotlin" title="build.gradle.kts" />
 
 Spring Boot wires `/actuator/prometheus` for you. Scraping it yields:
 

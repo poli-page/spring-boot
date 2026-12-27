@@ -3,18 +3,19 @@ title: WebFlux
 description: Use poli-page-spring-boot-starter-webflux to return Mono and Flux of DataBuffer from reactive controllers and router functions.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import renderController from '@repo/example-app/webflux/src/main/java/page/poli/example/webflux/RenderController.java?raw';
+import documentController from '@repo/example-app/webflux/src/main/java/page/poli/example/webflux/DocumentController.java?raw';
+import composedController from '@repo/example-app/webflux/src/snippets/java/com/example/billing/ComposedInvoiceController.java?raw';
+import poliPageRoutes from '@repo/example-app/webflux/src/snippets/java/com/example/billing/PoliPageRoutes.java?raw';
+import invoiceController from '@repo/example-app/webflux/src/snippets/java/com/example/billing/InvoiceController.java?raw';
 
 Spring WebFlux is Spring Boot's reactive web stack: non-blocking I/O with end-to-end backpressure, suited to services that wait on many slow upstreams. The SDK's `renderAsync()` and `documentsAsync()` facades return `CompletableFuture<T>` for every call. The WebFlux starter ships `PoliPageReactiveResponses`, in `page.poli.sdk.spring.reactive`, a sibling of the MVC `PoliPageResponses` that turns those futures into `Mono` and `Flux` types, so your controller composes with the rest of your reactive pipeline. A controller that merges a render with two other downstream calls, for example, uses `Mono.zip(...)` instead of blocking on a `Future`.
 
 ## Pick the WebFlux starter
 
-```kotlin
-// build.gradle.kts
-dependencies {
-    implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")
-}
-```
+In your `build.gradle.kts`, depend on `implementation("page.poli:poli-page-spring-boot-starter-webflux:0.17.0")`.
 
 The starter brings `spring-boot-starter-webflux` and the auto-configuration module with it.
 
@@ -26,19 +27,9 @@ The auto-configuration registers `PoliPageReactiveResponses` with the `DataBuffe
 
 `bytes(future, filename)` takes a `CompletableFuture<byte[]>` and answers a `Mono<ResponseEntity<byte[]>>`. Pass `true` as a third argument for an inline disposition.
 
-```java
-@GetMapping("/{id}.pdf")
-public Mono<ResponseEntity<byte[]>> invoice(@PathVariable String id) {
-    CompletableFuture<byte[]> future = client.renderAsync().pdf(RenderInput.builder()
-        .project("billing")
-        .template("invoice")
-        .data(Map.of("invoiceNumber", id))
-        .build());
-    return responses.bytes(future, "invoice-" + id + ".pdf");
-}
-```
+<Code code={region(renderController, 'pdf')} lang="java" />
 
-The helper wraps the future in `Mono.fromFuture(future, false)`. With `suppressCancel` set to `false`, cancelling the `Mono` (for example because the client disconnected) calls `cancel(true)` on the `CompletableFuture`, which releases the SDK's HTTP connection back to the pool.
+That is the example app's `GET /render/pdf`; its `DemoInput.of` builds the `RenderInput` from a project, a template and a name. The helper wraps the future in `Mono.fromFuture(future, false)`. With `suppressCancel` set to `false`, cancelling the `Mono` (for example because the client disconnected) calls `cancel(true)` on the `CompletableFuture`, which releases the SDK's HTTP connection back to the pool.
 
 The headers are the same as the MVC variant's (see [Responses](../responses/)): `application/pdf`, an RFC 5987 `Content-Disposition`, `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 
@@ -46,59 +37,23 @@ The headers are the same as the MVC variant's (see [Responses](../responses/)): 
 
 For a large PDF, `stream(future, filename, inline)` takes the `CompletableFuture<InputStream>` that `renderAsync().pdfStream(...)` returns, and answers a `Mono<ResponseEntity<Flux<DataBuffer>>>`. It reads the stream with `DataBufferUtils.readInputStream(...)` in 8 KB buffers, into the `DataBufferFactory` it was built with:
 
-```java
-@GetMapping("/invoices/{id}.pdf")
-public Mono<ResponseEntity<Flux<DataBuffer>>> invoice(@PathVariable String id) {
-    CompletableFuture<InputStream> future = client.renderAsync().pdfStream(RenderInput.builder()
-        .project("billing")
-        .template("invoice")
-        .data(Map.of("invoiceNumber", id))
-        .build());
+<Code code={region(renderController, 'stream')} lang="java" />
 
-    return responses.stream(future, "invoice-" + id + ".pdf", false);
-}
-```
-
-The two-argument `stream(future, filename)` is the same with `inline` set to `false`. If you have a measured reason to want bigger buffers, write your own helper with `DataBufferUtils.readInputStream(() -> stream, factory, 32_768)`, and benchmark first.
+The third argument, `true` here, renders the PDF inline. The two-argument `stream(future, filename)` sets it to `false`. If you have a measured reason to want bigger buffers, write your own helper with `DataBufferUtils.readInputStream(() -> stream, factory, 32_768)`, and benchmark first.
 
 ## Preview and redirect
 
 The helper has the same four-builder surface as MVC. `previewFromDocument` takes the future of `documentsAsync().preview(id)`, and `documentRedirect` takes the future of `documentsAsync().get(id)`:
 
-```java
-@GetMapping("/{id}/preview")
-public Mono<ResponseEntity<String>> preview(@PathVariable String id) {
-    return responses.previewFromDocument(client.documentsAsync().preview(id));
-}
+<Code code={region(documentController, 'preview')} lang="java" />
 
-@GetMapping("/{id}/download")
-public Mono<ResponseEntity<Void>> download(@PathVariable String id) {
-    return responses.documentRedirect(client.documentsAsync().get(id));
-}
-```
+<Code code={region(documentController, 'redirect')} lang="java" />
 
 ## Compose with other reactive sources
 
-```java
-@GetMapping("/{id}/invoice.pdf")
-public Mono<ResponseEntity<byte[]>> invoice(@PathVariable String id) {
-    Mono<Customer> customer = customerService.findByInvoice(id);
-    Mono<List<LineItem>> lines = lineItemService.forInvoice(id);
+<Code code={region(composedController, 'compose')} lang="java" />
 
-    return Mono.zip(customer, lines)
-        .flatMap(tuple -> {
-            CompletableFuture<byte[]> pdf = client.renderAsync().pdf(RenderInput.builder()
-                .project("billing")
-                .template("invoice")
-                .data(Map.of(
-                    "invoiceNumber", id,
-                    "customer", tuple.getT1(),
-                    "lines", tuple.getT2()))
-                .build());
-            return responses.bytes(pdf, "invoice-" + id + ".pdf");
-        });
-}
-```
+`customerService` and `lineItemService` stand for your own reactive services.
 
 The two lookups run concurrently, the render starts when both answer, and no thread blocks while it waits.
 
@@ -106,29 +61,7 @@ The two lookups run concurrently, the render starts when both answer, and no thr
 
 Router functions work the same way. The helper answers a `Mono<ResponseEntity<byte[]>>`, and two lines of glue adapt it to a `Mono<ServerResponse>`:
 
-```java
-@Configuration
-public class PoliPageRoutes {
-
-    @Bean
-    RouterFunction<ServerResponse> routes(
-            PoliPageClient client,
-            PoliPageReactiveResponses responses) {
-        return route(GET("/invoice.pdf"), req -> {
-            CompletableFuture<byte[]> pdf = client.renderAsync().pdf(RenderInput.builder()
-                .project("billing")
-                .template("invoice")
-                .data(Map.of("invoiceNumber", req.queryParam("number").orElse("INV-1")))
-                .build());
-
-            return responses.bytes(pdf, "invoice.pdf")
-                .flatMap(entity -> ServerResponse.status(entity.getStatusCode())
-                    .headers(h -> h.putAll(entity.getHeaders()))
-                    .bodyValue(entity.getBody()));
-        });
-    }
-}
-```
+<Code code={poliPageRoutes} lang="java" />
 
 ## Errors
 
@@ -148,30 +81,7 @@ The WebFlux starter registers `PoliPageWebFluxExceptionHandler`, a `@RestControl
 
 ## Example
 
-```java
-@RestController
-@RequestMapping("/invoices")
-public class InvoiceController {
-
-    private final PoliPageClient client;
-    private final PoliPageReactiveResponses responses;
-
-    public InvoiceController(PoliPageClient client, PoliPageReactiveResponses responses) {
-        this.client = client;
-        this.responses = responses;
-    }
-
-    @GetMapping("/{id}.pdf")
-    public Mono<ResponseEntity<byte[]>> invoice(@PathVariable String id) {
-        CompletableFuture<byte[]> future = client.renderAsync().pdf(RenderInput.builder()
-            .project("billing")
-            .template("invoice")
-            .data(Map.of("invoiceNumber", id))
-            .build());
-        return responses.bytes(future, "invoice-" + id + ".pdf");
-    }
-}
-```
+<Code code={invoiceController} lang="java" />
 
 ## See also
 

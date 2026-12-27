@@ -67,6 +67,7 @@ public class PoliPageAutoConfiguration {
   @ConditionalOnMissingBean
   public PoliPageClient poliPageClient(
       PoliPageProperties props, ObjectProvider<PoliPageEventBridge> bridge) {
+    // #region client
     PoliPageClient.Builder builder = PoliPageClient.builder().apiKey(props.apiKey());
     if (props.baseUrl() != null) {
       builder.baseUrl(props.baseUrl());
@@ -89,6 +90,7 @@ public class PoliPageAutoConfiguration {
     PoliPageClient client = builder.build();
     warnIfMalformed(props.apiKey());
     return client;
+    // #endregion client
   }
 
   private static void warnIfMalformed(String apiKey) {

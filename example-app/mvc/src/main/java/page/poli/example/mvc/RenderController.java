@@ -33,6 +33,7 @@ public class RenderController {
     this.outputPath = outputPath(Path.of("").toAbsolutePath());
   }
 
+  // #region pdf
   @GetMapping("/pdf")
   public ResponseEntity<byte[]> pdf(
       @RequestParam(defaultValue = DemoInput.DEFAULT_PROJECT) String project,
@@ -42,6 +43,9 @@ public class RenderController {
     return responses.bytes(pdf, "welcome.pdf", true);
   }
 
+  // #endregion pdf
+
+  // #region stream
   @GetMapping("/stream")
   public ResponseEntity<StreamingResponseBody> stream(
       @RequestParam(defaultValue = DemoInput.DEFAULT_PROJECT) String project,
@@ -50,6 +54,8 @@ public class RenderController {
     InputStream s = client.render().pdfStream(DemoInput.of(project, template, name));
     return responses.stream(s, "welcome.pdf", true);
   }
+
+  // #endregion stream
 
   @GetMapping("/preview")
   public ResponseEntity<String> preview(

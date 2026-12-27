@@ -31,6 +31,9 @@ PROFILES.integration.requiredPages = PROFILES.integration.requiredPages.filter(
 // `markdown.processor` lints `.md` pages, `mdx()` lints `.mdx` pages.
 const lint = [enforcePageShape, [canonicalSlugs, { profile: 'integration' }]];
 
+// `@repo` is the repository root: pages embed their snippets from files the build compiles.
+const repoRoot = fileURLToPath(new URL('..', import.meta.url));
+
 // Run `astro build` from this folder (`npm run build` in docs/): the preset
 // and the lint read the pages from the working directory.
 export default defineConfig({
@@ -40,7 +43,7 @@ export default defineConfig({
   redirects: { '/': '/spring-boot/getting-started/install/' },
   vite: {
     resolve: {
-      alias: { '@preset': presetRoot },
+      alias: { '@preset': presetRoot, '@repo': repoRoot },
     },
   },
   markdown: {

@@ -13,6 +13,16 @@ dependencies {
     testImplementation(testFixtures(project(":poli-page-spring-boot-autoconfigure")))
 }
 
+// The classes the README and the docs embed (src/snippets): the tests compile them, so they keep
+// up with the starter, and no jar holds them.
+val sourceSets = the<SourceSetContainer>()
+val snippets: SourceSet =
+    sourceSets.create("snippets") {
+        compileClasspath += sourceSets["main"].compileClasspath
+    }
+
+tasks.named("test") { dependsOn(snippets.compileJavaTaskName) }
+
 // The Boot plugin imports the BOM of its own version (above); import the build's springBootVersion
 // again after it, so the app follows CI's Spring Boot matrix like the starters do.
 extensions.configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {

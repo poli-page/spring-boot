@@ -22,6 +22,7 @@ import page.poli.sdk.spring.PoliPageExceptionHandler;
  * project that — atypically — pulls in both the MVC and WebFlux starters ends up with only the
  * stack-appropriate helper active.
  */
+// #region auto-configuration
 @AutoConfiguration(after = PoliPageAutoConfiguration.class)
 @ConditionalOnClass({PoliPageClient.class, RestController.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -49,3 +50,4 @@ public class PoliPageWebMvcAutoConfiguration {
     }
   }
 }
+// #endregion auto-configuration

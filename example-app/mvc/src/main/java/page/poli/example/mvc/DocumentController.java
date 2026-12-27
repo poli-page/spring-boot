@@ -52,11 +52,14 @@ public class DocumentController {
    */
   public record StoredDocument(String id, @JsonUnwrapped DocumentDescriptor descriptor) {}
 
+  // #region redirect
   @GetMapping("/{id}")
   public ResponseEntity<Void> getRedirect(@PathVariable String id) {
     DocumentDescriptor doc = client.documents().get(id);
     return responses.documentRedirect(doc);
   }
+
+  // #endregion redirect
 
   @GetMapping("/{id}/raw")
   public DocumentDescriptor getRaw(@PathVariable String id) {
@@ -102,11 +105,14 @@ public class DocumentController {
         .body(Map.of("status", 400, "parameter", parameter, "message", message));
   }
 
+  // #region preview
   @GetMapping("/{id}/preview")
   public ResponseEntity<String> preview(@PathVariable String id) {
     DocumentPreviewResult preview = client.documents().preview(id);
     return responses.preview(preview);
   }
+
+  // #endregion preview
 
   @GetMapping("/{id}/proof")
   public DocumentProofResult proof(@PathVariable String id) {
