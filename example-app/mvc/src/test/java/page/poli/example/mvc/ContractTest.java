@@ -3,9 +3,11 @@ package page.poli.example.mvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -24,7 +26,8 @@ import page.poli.sdk.spring.contract.ContractSuite;
  * The API contract's {@code impl} cases against this example app: its SDK points at a local server
  * that answers each case's responses, through the starter's {@code poli-page.base-url}, and the
  * app's answer and the SDK's requests are compared with the case. Run with {@code
- * POLI_CONTRACT=<path to contract.json>}: every case must pass, and the test fails without it.
+ * POLI_CONTRACT=<path to contract.json>}: every case must pass, and the test fails without it. The
+ * app's demo manifest is held to the same contract's demo routes.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,6 +47,11 @@ class ContractTest {
   }
 
   @Autowired MockMvc mvc;
+
+  @Test
+  void demoManifestMakesTheContractsDemoCalls() throws Exception {
+    ContractSuite.checkDemoManifest(Path.of("src/main/resources/static/demo-manifest.json"));
+  }
 
   @TestFactory
   List<DynamicTest> implCases() {

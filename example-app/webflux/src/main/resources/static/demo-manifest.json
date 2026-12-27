@@ -35,6 +35,16 @@
       "code": "CompletableFuture<Void> f =\n    client.renderToFileAsync(DemoInput.of(project, template, name), outputPath);"
     },
     {
+      "id": "render-preview",
+      "group": "Render",
+      "label": "Preview",
+      "call": "renderAsync().preview()",
+      "method": "GET",
+      "route": "/render/preview",
+      "fields": ["project", "template", "name"],
+      "code": "return responses.previewFromDocument(\n    client.renderAsync().preview(DemoInput.of(project, template, name)));"
+    },
+    {
       "id": "documents-store",
       "group": "Documents",
       "label": "Store",
@@ -51,10 +61,10 @@
       "label": "Get",
       "call": "documentsAsync().get()",
       "method": "GET",
-      "route": "/documents/{id}/raw",
+      "route": "/documents/{id}",
       "fields": [],
       "needsDocument": true,
-      "code": "return Mono.fromFuture(client.documentsAsync().get(id));"
+      "code": "CompletableFuture<DocumentDescriptor> f = client.documentsAsync().get(id);\nreturn responses.documentRedirect(f);"
     },
     {
       "id": "documents-preview",
@@ -79,6 +89,28 @@
       "code": "ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);"
     },
     {
+      "id": "documents-proof",
+      "group": "Documents",
+      "label": "Proof",
+      "call": "documentsAsync().proof()",
+      "method": "GET",
+      "route": "/documents/{id}/proof",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return Mono.fromFuture(client.documentsAsync().proof(id));"
+    },
+    {
+      "id": "documents-verify",
+      "group": "Documents",
+      "label": "Verify",
+      "call": "documentsAsync().verify()",
+      "method": "GET",
+      "route": "/documents/{id}/verify",
+      "fields": [],
+      "needsDocument": true,
+      "code": "return Mono.fromFuture(client.documentsAsync().get(id))\n    .flatMap(doc -> Mono.fromFuture(client.documentsAsync().verify(doc.sha256())));"
+    },
+    {
       "id": "documents-delete",
       "group": "Documents",
       "label": "Delete",
@@ -89,6 +121,16 @@
       "needsDocument": true,
       "deletesDocument": true,
       "code": "return Mono.fromFuture(client.documentsAsync().delete(id))\n    .thenReturn(ResponseEntity.<Void>noContent().build());"
+    },
+    {
+      "id": "auth-whoami",
+      "group": "Identity",
+      "label": "Who am I",
+      "call": "authAsync().whoami()",
+      "method": "GET",
+      "route": "/me",
+      "fields": [],
+      "code": "return Mono.fromFuture(client.authAsync().whoami());"
     },
     {
       "id": "errors-not-found",

@@ -163,17 +163,22 @@ class DemoTest {
           "render-pdf",
           "render-stream",
           "render-file",
+          "render-preview",
           "documents-store",
           "documents-get",
           "documents-preview",
           "documents-thumbnails",
+          "documents-proof",
+          "documents-verify",
           "documents-delete",
+          "auth-whoami",
           "errors-not-found");
 
   private static final Map<String, String> CONTROLLERS =
       Map.of(
           "render", "RenderController.java",
           "documents", "DocumentController.java",
+          "auth", "IdentityController.java",
           "errors", "ErrorController.java");
 
   private static String resource(String name) throws IOException {
@@ -222,6 +227,20 @@ class DemoTest {
   @Test
   void manifestListsACallPerRoute() throws Exception {
     assertThat(manifestCallIds()).containsExactlyElementsOf(CALL_IDS);
+  }
+
+  /** The kit leaves out, without an error, a call whose group it does not list. */
+  @Test
+  void theKitShowsEveryGroupOfTheManifest() throws Exception {
+    List<String> groups = JsonPath.read(resource("demo-manifest.json"), "$.calls[*].group");
+    String shown =
+        resource("poli-demo/demo.js")
+            .lines()
+            .filter(line -> line.startsWith("const GROUPS = "))
+            .findFirst()
+            .orElseThrow();
+
+    assertThat(groups).allSatisfy(group -> assertThat(shown).contains("'" + group + "'"));
   }
 
   /** The page fetches {@code method route}, so each pair must be a mapping of the app. */

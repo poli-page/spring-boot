@@ -11,15 +11,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** The contract runner's own rules, on small contracts. */
 class ContractSuiteTest {
@@ -125,6 +129,66 @@ class ContractSuiteTest {
         .hasMessageContaining("[impl.two]");
   }
 
+  /** A demo manifest is checked on its calls only: these are the ones DEMO_CONTRACT asks for. */
+  private static final List<String> DEMO_CALLS =
+      List.of(
+          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/render/pdf\"}",
+          "{\"call\": \"authAsync().whoami()\", \"method\": \"GET\", \"route\": \"/me\"}",
+          "{\"call\": \"renderToFile()\", \"method\": \"POST\", \"route\": \"/render/file\"}",
+          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/errors/not-found\"}");
+
+  private static final String DEMO_CONTRACT =
+      """
+      {"formatVersion": 4,
+       "sdkMethods": [{"method": "render.pdf"}, {"method": "auth.whoami"}],
+       "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf"},
+                    "auth.whoami": {"method": "GET", "path": "/me"}}}
+      """;
+
+  @ParameterizedTest(name = "added {0}, dropped {1}: {2}")
+  @CsvSource(
+      nullValues = "null",
+      textBlock =
+          """
+          null,   null, null
+          /extra, null, GET /extra
+          null,   /me,  GET /me
+          """)
+  void aDemoManifestMustMakeExactlyTheContractsDemoCalls(
+      String added, String dropped, String problem) throws Exception {
+    List<String> calls = new ArrayList<>(DEMO_CALLS);
+    if (added != null) {
+      calls.add(
+          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"%s\"}"
+              .formatted(added));
+    }
+    if (dropped != null) {
+      calls.removeIf(call -> call.contains("\"" + dropped + "\""));
+    }
+    Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT);
+    Path manifest =
+        Files.writeString(
+            dir.resolve("demo-manifest.json"),
+            "{\"calls\": [%s]}".formatted(String.join(",", calls)));
+
+    ThrowingCallable check = () -> ContractSuite.checkDemoManifest(contract.toString(), manifest);
+
+    if (problem == null) {
+      assertThatCode(check).doesNotThrowAnyException();
+    } else {
+      assertThatThrownBy(check).isInstanceOf(AssertionError.class).hasMessageContaining(problem);
+    }
+  }
+
+  @ParameterizedTest(name = "pin {0}")
+  @ValueSource(
+      strings = {"", "main v0.29.0", "v0.29.0", "9452b339babb148b30a27131baf2db62bde8f519"})
+  void theCheckScriptIsFetchedOnlyFromThePinnedCommit(String pin) {
+    assertThatThrownBy(() -> ContractSuite.checkScriptUrl(pin))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("api-contract.pin");
+  }
+
   @ParameterizedTest(name = "POLI_CONTRACT={0}")
   @CsvSource(
       nullValues = "null",
@@ -138,6 +202,14 @@ class ContractSuiteTest {
     assertThatThrownBy(() -> suite(path))
         .isInstanceOf(AssertionError.class)
         .hasMessageContaining(message);
+  }
+
+  @ParameterizedTest(name = "POLI_CONTRACT={0}")
+  @NullAndEmptySource
+  void theManifestCheckFailsWithoutAContract(String path) {
+    assertThatThrownBy(() -> ContractSuite.checkDemoManifest(path, dir))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("POLI_CONTRACT is not set");
   }
 
   @ParameterizedTest(name = "format {0}, case kind {1}")

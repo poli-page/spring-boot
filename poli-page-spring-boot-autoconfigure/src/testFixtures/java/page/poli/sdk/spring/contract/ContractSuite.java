@@ -32,6 +32,8 @@ import page.poli.sdk.spring.TestKeys;
  * <p>The contract is the file at {@code POLI_CONTRACT} (CI sets it from the commit {@code
  * api-contract.pin} names). Without it the suite fails. Every {@code impl} case must pass: the last
  * test compares the ids that passed with the contract's {@code impl} ids.
+ *
+ * <p>{@link #checkDemoManifest(Path)} holds an app's demo manifest to the contract's demo routes.
  */
 public final class ContractSuite {
 
@@ -49,6 +51,11 @@ public final class ContractSuite {
       Set.of("status", "location", "contentType", "json", "text", "base64", "requests");
   private static final Set<String> REQUEST_KEYS =
       Set.of("method", "path", "auth", "idempotencyKey", "json");
+
+  private static final Pattern PIN = Pattern.compile("([0-9a-f]{40}) v[0-9][0-9A-Za-z.-]*");
+  private static final String CHECK_SCRIPT_URL =
+      "https://raw.githubusercontent.com/poli-page/api-contract/%s/check-consumer.py";
+  private static Path checkScript;
 
   /** The answer of the app under test to a case's {@code request}. */
   public record AppAnswer(int status, String location, String contentType, byte[] body) {}
@@ -109,12 +116,88 @@ public final class ContractSuite {
     return tests;
   }
 
-  private static List<JsonNode> implCases(String path) {
+  /**
+   * Fails unless the demo manifest makes exactly the contract's demo calls, both ways: its {@code
+   * implDemo} routes, the file helper's and {@code GET /errors/not-found}. The check is the
+   * contract repository's {@code check-consumer.py manifest}, downloaded at the commit {@code
+   * api-contract.pin} names and run against the contract at {@code POLI_CONTRACT}. It needs {@code
+   * curl}, {@code python3} and the network.
+   *
+   * @param manifest the app's {@code demo-manifest.json}
+   * @throws AssertionError listing each call that is missing or not in the contract
+   * @throws IOException when a command cannot be started
+   * @throws InterruptedException when interrupted while a command runs
+   */
+  public static void checkDemoManifest(Path manifest) throws IOException, InterruptedException {
+    checkDemoManifest(System.getenv("POLI_CONTRACT"), manifest);
+  }
+
+  static void checkDemoManifest(String contractPath, Path manifest)
+      throws IOException, InterruptedException {
+    requireContract(contractPath);
+    run(
+        Map.of("POLI_CONTRACT", contractPath),
+        "python3",
+        "-I",
+        checkScript().toString(),
+        "manifest",
+        manifest.toString());
+  }
+
+  /** The script's URL at the commit that the pin's first line names, never at a tag or branch. */
+  static String checkScriptUrl(String pin) {
+    Matcher m = PIN.matcher(pin);
+    if (!m.matches()) {
+      throw new AssertionError(
+          "api-contract.pin: the first line must be '<40-hex commit> vX.Y.Z', not '" + pin + "'");
+    }
+    return CHECK_SCRIPT_URL.formatted(m.group(1));
+  }
+
+  /** The check script, downloaded once per test run. */
+  private static synchronized Path checkScript() throws IOException, InterruptedException {
+    if (checkScript == null) {
+      // Tests run in their module's folder; the pin is at the repository root.
+      Path root = Path.of("").toAbsolutePath();
+      while (root != null && !Files.isRegularFile(root.resolve("api-contract.pin"))) {
+        root = root.getParent();
+      }
+      if (root == null) {
+        throw new AssertionError("api-contract.pin is not in this folder or one above it");
+      }
+      String pin =
+          Files.readString(root.resolve("api-contract.pin")).lines().findFirst().orElse("");
+      Path script = Files.createTempFile("check-consumer", ".py");
+      script.toFile().deleteOnExit();
+      run(Map.of(), "curl", "-fsSL", "--retry", "3", "-o", script.toString(), checkScriptUrl(pin));
+      checkScript = script;
+    }
+    return checkScript;
+  }
+
+  /** Runs a command, and fails with what it printed unless it exits 0. */
+  private static void run(Map<String, String> environment, String... command)
+      throws IOException, InterruptedException {
+    ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
+    builder.environment().putAll(environment);
+    Process process = builder.start();
+    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    int exit = process.waitFor();
+    if (exit != 0) {
+      throw new AssertionError(String.join(" ", command) + " exited with " + exit + ":\n" + output);
+    }
+  }
+
+  private static void requireContract(String path) {
     if (path == null || path.isBlank()) {
       throw new AssertionError(
           "POLI_CONTRACT is not set: point it at the contract.json of the commit api-contract.pin"
               + " names");
     }
+  }
+
+  private static List<JsonNode> implCases(String path) {
+    requireContract(path);
     JsonNode contract;
     try {
       contract = JSON.readTree(Files.readAllBytes(Path.of(path)));
