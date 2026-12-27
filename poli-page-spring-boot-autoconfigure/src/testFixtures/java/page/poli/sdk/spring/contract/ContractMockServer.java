@@ -38,8 +38,10 @@ public final class ContractMockServer implements AutoCloseable {
    * @param method the method
    * @param target the request target, query included, as sent
    * @param headers the headers, names lowercased
+   * @param body the body as UTF-8 text, empty without one
    */
-  public record Recorded(String method, String target, Map<String, List<String>> headers) {
+  public record Recorded(
+      String method, String target, Map<String, List<String>> headers, String body) {
 
     /**
      * @param name a header name, any case
@@ -152,11 +154,11 @@ public final class ContractMockServer implements AutoCloseable {
         return;
       }
       Map<String, List<String>> headers = readHeaders(in);
-      readBody(in, headers);
+      String body = new String(readBody(in, headers), StandardCharsets.UTF_8);
       JsonNode response;
       synchronized (requests) {
         int index = requests.size();
-        requests.add(new Recorded(parts[0], parts[1], headers));
+        requests.add(new Recorded(parts[0], parts[1], headers, body));
         response = index < responses.size() ? responses.get(index) : null;
       }
       if (response == null) {
@@ -256,29 +258,30 @@ public final class ContractMockServer implements AutoCloseable {
     return headers;
   }
 
-  private static void readBody(InputStream in, Map<String, List<String>> headers)
+  private static byte[] readBody(InputStream in, Map<String, List<String>> headers)
       throws IOException {
     List<String> length = headers.get("content-length");
     if (length != null) {
-      in.readNBytes(Integer.parseInt(length.get(0)));
-      return;
+      return in.readNBytes(Integer.parseInt(length.get(0)));
     }
+    ByteArrayOutputStream body = new ByteArrayOutputStream();
     List<String> encoding = headers.get("transfer-encoding");
     if (encoding != null && encoding.get(0).toLowerCase(Locale.ROOT).contains("chunked")) {
       while (true) {
         String size = readLine(in);
         if (size == null) {
-          return;
+          break;
         }
         int chunk = Integer.parseInt(size.split(";", 2)[0].trim(), 16);
         if (chunk == 0) {
           readHeaders(in); // trailers
-          return;
+          break;
         }
-        in.readNBytes(chunk);
+        body.write(in.readNBytes(chunk));
         readLine(in);
       }
     }
+    return body.toByteArray();
   }
 
   private static void closeQuietly(Socket socket) {

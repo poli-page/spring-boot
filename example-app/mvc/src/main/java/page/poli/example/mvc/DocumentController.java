@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 import page.poli.sdk.PoliPageClient;
 import page.poli.sdk.model.DocumentDescriptor;
 import page.poli.sdk.model.DocumentPreviewResult;
+import page.poli.sdk.model.DocumentProofResult;
 import page.poli.sdk.model.Thumbnail;
 import page.poli.sdk.model.ThumbnailFormat;
 import page.poli.sdk.model.ThumbnailOptions;
+import page.poli.sdk.model.VerifyResult;
 import page.poli.sdk.spring.web.PoliPageResponses;
 
 /** Demo steps 4, 5, 6, 7, 8 — store, get, thumbnails, preview, delete. */
@@ -104,6 +106,18 @@ public class DocumentController {
   public ResponseEntity<String> preview(@PathVariable String id) {
     DocumentPreviewResult preview = client.documents().preview(id);
     return responses.preview(preview);
+  }
+
+  @GetMapping("/{id}/proof")
+  public DocumentProofResult proof(@PathVariable String id) {
+    return client.documents().proof(id);
+  }
+
+  /** Looks up the stored document's own hash: which documents hold the same file. */
+  @GetMapping("/{id}/verify")
+  public VerifyResult verify(@PathVariable String id) {
+    DocumentDescriptor doc = client.documents().get(id);
+    return client.documents().verify(doc.sha256());
   }
 
   @DeleteMapping("/{id}")

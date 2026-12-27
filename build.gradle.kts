@@ -1,13 +1,96 @@
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.xpath.XPathFactory
+
 plugins {
     id("com.diffplug.spotless") version "8.12.0" apply false
 }
 
+// page.poli:sdk is not taken from the registry: it is built from the sdk-java commit that sdk.pin
+// names and installed in the local Maven repository, before anything resolves it. The first build of
+// a commit needs git and the network. Nothing goes to stdout: CI reads what `gradlew -q` prints.
+val sdkCommit = file("sdk.pin").readText().trim()
+require(sdkCommit.matches(Regex("[0-9a-f]{40}"))) { "sdk.pin must hold a 40-hex sdk-java commit" }
+
+fun runForSdk(
+    directory: File,
+    log: File,
+    vararg command: String,
+) {
+    val process =
+        ProcessBuilder(*command)
+            .directory(directory)
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(log))
+    process.environment()["JAVA_HOME"] = System.getProperty("java.home")
+    // Set inside a git hook, these would point git at this repository instead of the SDK checkout.
+    process.environment().keys.removeAll(setOf("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"))
+    if (process.start().waitFor() != 0) {
+        val tail = log.readLines().takeLast(40).joinToString("\n")
+        throw GradleException("Building page.poli:sdk $sdkCommit failed: ${command.joinToString(" ")}\n$tail")
+    }
+}
+
+val localRepository = repositories.mavenLocal()
+val localRepositoryDirectory = file(localRepository.url)
+repositories.remove(localRepository)
+
+// Names the commit the installed SDK was built from, and the version that commit's POM gives it.
+val installedSdk = localRepositoryDirectory.resolve("page/poli/sdk/sdk.commit")
+
+fun installedRecord(): List<String> = if (installedSdk.isFile) installedSdk.readText().split(" ") else emptyList()
+
+if (installedRecord().firstOrNull() != sdkCommit || installedRecord().size != 2) {
+    // An install that fails part way must not leave the previous record standing.
+    installedSdk.delete()
+    val checkout = file("build/sdk-java").apply { mkdirs() }
+    val log = file("build/sdk-java.log").apply { writeText("") }
+    logger.info("Building page.poli:sdk from sdk-java $sdkCommit (log: $log)")
+    runForSdk(checkout, log, "git", "init", "--quiet")
+    runForSdk(checkout, log, "git", "fetch", "--depth", "1", "https://github.com/poli-page/sdk-java.git", sdkCommit)
+    runForSdk(checkout, log, "git", "checkout", "--quiet", "--force", "FETCH_HEAD")
+    val windows = System.getProperty("os.name").startsWith("Windows")
+    val maven = if (windows) arrayOf("cmd", "/c", "mvnw.cmd") else arrayOf("sh", "mvnw")
+    runForSdk(
+        checkout,
+        log,
+        *maven,
+        "--batch-mode",
+        "--no-transfer-progress",
+        "-Dmaven.repo.local=$localRepositoryDirectory",
+        "-Dmaven.test.skip=true",
+        "-Djacoco.skip=true",
+        "clean",
+        "install",
+    )
+    val pom = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(checkout.resolve("pom.xml"))
+    val version = XPathFactory.newInstance().newXPath().evaluate("/project/version", pom)
+    installedSdk.writeText("$sdkCommit $version")
+}
+val pinnedSdkVersion = installedRecord()[1]
+
 allprojects {
+    // The local repository can still hold an SDK of another version, from an earlier pin: a build
+    // that asks for any version but the pinned commit's fails instead of resolving it.
+    configurations.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group == "page.poli" && requested.name == "sdk" && requested.version != pinnedSdkVersion) {
+                throw GradleException(
+                    "page.poli:sdk:${requested.version} is asked for, but sdk.pin ($sdkCommit) is $pinnedSdkVersion",
+                )
+            }
+        }
+    }
+
     group = rootProject.group
     version = rootProject.version
 
     repositories {
         mavenCentral()
+        // The SDK installed above, and nothing else, comes from the local Maven repository.
+        exclusiveContent {
+            forRepository { mavenLocal() }
+            filter { includeModule("page.poli", "sdk") }
+        }
     }
 }
 

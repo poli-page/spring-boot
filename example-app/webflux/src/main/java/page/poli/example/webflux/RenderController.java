@@ -56,6 +56,15 @@ public class RenderController {
     return responses.stream(f, "welcome.pdf", true);
   }
 
+  @GetMapping("/preview")
+  public Mono<ResponseEntity<String>> preview(
+      @RequestParam(defaultValue = DemoInput.PROJECT) String project,
+      @RequestParam(defaultValue = DemoInput.TEMPLATE) String template,
+      @RequestParam(defaultValue = DemoInput.NAME) String name) {
+    return responses.previewFromDocument(
+        client.renderAsync().preview(DemoInput.of(project, template, name)));
+  }
+
   /** Demo step 3 — reactive {@code renderToFileAsync} streams the PDF straight to disk. */
   @PostMapping("/file")
   public Mono<ResponseEntity<RenderFileResult>> file(

@@ -52,6 +52,12 @@ public class PoliPageAutoConfiguration {
 
   @Bean
   @ConditionalOnMissingBean
+  public PoliPageDocumentModule poliPageDocumentModule() {
+    return new PoliPageDocumentModule();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
   @ConditionalOnProperty(prefix = "poli-page.events", name = "enabled", matchIfMissing = true)
   public PoliPageEventBridge poliPageEventBridge(ApplicationEventPublisher publisher) {
     return new PoliPageEventBridge(publisher);

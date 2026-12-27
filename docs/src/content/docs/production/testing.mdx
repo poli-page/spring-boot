@@ -166,7 +166,7 @@ Testing them again in your app, or in the starter, is wasted effort and doubles 
 - **`TestRestTemplate` blocks on streamed responses.** It reads the whole `StreamingResponseBody` into a `byte[]` before it returns. To verify streaming end to end, use Spring's `WebClient` with a `Flux<DataBuffer>` body, which keeps the streaming semantics.
 
 <Aside type="tip">
-You can run the starter's own contract tests against its two example apps with `POLI_CONTRACT=<path to contract.json> ./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test`. Without `POLI_CONTRACT` they are skipped locally.
+You can run the starter's own contract tests against its two example apps with `POLI_CONTRACT=<path to contract.json> ./gradlew --no-daemon :example-app:mvc:test :example-app:webflux:test`. Every `impl` case must pass, and without `POLI_CONTRACT` they fail.
 </Aside>
 
 ## Example

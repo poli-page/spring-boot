@@ -51,6 +51,14 @@ public class RenderController {
     return responses.stream(s, "welcome.pdf", true);
   }
 
+  @GetMapping("/preview")
+  public ResponseEntity<String> preview(
+      @RequestParam(defaultValue = DemoInput.DEFAULT_PROJECT) String project,
+      @RequestParam(defaultValue = DemoInput.DEFAULT_TEMPLATE) String template,
+      @RequestParam(defaultValue = DemoInput.DEFAULT_NAME) String name) {
+    return responses.preview(client.render().preview(DemoInput.of(project, template, name)));
+  }
+
   /** Demo step 3 — {@code PoliPageClient.renderToFile} streams the PDF straight to disk. */
   @PostMapping("/file")
   public RenderFileResult file(
