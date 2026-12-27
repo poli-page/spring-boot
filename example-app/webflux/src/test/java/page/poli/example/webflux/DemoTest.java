@@ -163,17 +163,22 @@ class DemoTest {
           "render-pdf",
           "render-stream",
           "render-file",
+          "render-preview",
           "documents-store",
           "documents-get",
           "documents-preview",
           "documents-thumbnails",
+          "documents-proof",
+          "documents-verify",
           "documents-delete",
+          "auth-whoami",
           "errors-not-found");
 
   private static final Map<String, String> CONTROLLERS =
       Map.of(
           "render", "RenderController.java",
           "documents", "DocumentController.java",
+          "auth", "IdentityController.java",
           "errors", "ErrorController.java");
 
   private static String resource(String name) throws IOException {
