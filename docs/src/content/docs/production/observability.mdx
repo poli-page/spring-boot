@@ -3,7 +3,14 @@ title: Observability
 description: Subscribe @EventListener methods to PoliPageRetryEvent and PoliPageErrorEvent, the Spring events that the SDK's retry and error hooks publish.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import retries from '@repo/example-app/mvc/src/snippets/java/com/example/billing/LogPoliPageRetries.java?raw';
+import failures from '@repo/example-app/mvc/src/snippets/java/com/example/billing/ReportPoliPageFailures.java?raw';
+import asyncConfig from '@repo/example-app/mvc/src/snippets/java/com/example/billing/AsyncListenersConfig.java?raw';
+import slackAlerts from '@repo/example-app/mvc/src/snippets/java/com/example/billing/SlackAlerts.java?raw';
+import audit from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageAudit.java?raw';
+import clientConfig from '@repo/example-app/mvc/src/snippets/java/com/example/billing/EventPublishingClientConfig.java?raw';
+import observers from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageObservers.java?raw';
 
 The SDK exposes `onRetry` (a `Consumer<RetryEvent>`) and `onError` (a `Consumer<Throwable>`) as builder hooks. The starter wraps them in `PoliPageEventBridge` and publishes two Spring `ApplicationEvent`s through `ApplicationEventPublisher`: `page.poli.sdk.spring.event.PoliPageRetryEvent` and `page.poli.sdk.spring.event.PoliPageErrorEvent`. You observe retries and terminal errors with the `@EventListener` methods, `@TransactionalEventListener` semantics and `ApplicationEventMulticaster` plumbing you already use. You do not write `Consumer<RetryEvent>` lambdas in a `@Bean PoliPageClient`. The [Actuator](../../concepts/actuator/) counters and timer are built on the same events.
 
@@ -20,64 +27,21 @@ The bridge publishes a `PoliPageErrorEvent` only when the cause is a `PoliPageEx
 
 ## Log retry attempts
 
-```java
-@Component
-public class LogPoliPageRetries {
-
-    private static final Logger log = LoggerFactory.getLogger(LogPoliPageRetries.class);
-
-    @EventListener
-    public void onRetry(PoliPageRetryEvent event) {
-        log.warn("Poli Page retry attempt={} delay={} reason={} status={}",
-            event.sdkEvent().attempt(),
-            event.sdkEvent().delay(),
-            event.sdkEvent().reason(),
-            event.sdkEvent().statusCode());
-    }
-}
-```
+<Code code={retries} lang="java" />
 
 ## Report terminal failures
 
-```java
-@Component
-public class ReportPoliPageFailures {
+Here `ErrorReporter` stands for the client of your error tracker.
 
-    private final ErrorReporter sentry;
-
-    public ReportPoliPageFailures(ErrorReporter sentry) {
-        this.sentry = sentry;
-    }
-
-    @EventListener
-    public void onError(PoliPageErrorEvent event) {
-        PoliPageException ex = event.exception();
-        sentry.captureException(ex, builder -> builder
-            .tag("poli.code", ex.code())
-            .tag("poli.status", String.valueOf(ex.statusCode()))
-            .tag("poli.request_id", ex.requestId()));
-    }
-}
-```
+<Code code={failures} lang="java" />
 
 ## Async listeners
 
 By default an `@EventListener` runs on the publisher's thread, which here is the SDK's retry or error hook thread, on the hot path of your render call. A listener that does I/O (Slack, an error tracker over HTTP, a database insert) should be asynchronous:
 
-```java
-@EnableAsync
-@Configuration
-public class AsyncConfig { }
+<Code code={asyncConfig} lang="java" />
 
-@Component
-public class SlackAlerts {
-    @Async
-    @EventListener
-    public void onError(PoliPageErrorEvent event) {
-        slackClient.post("#alerts", "Poli Page failed: " + event.exception().code());
-    }
-}
-```
+<Code code={slackAlerts} lang="java" />
 
 `@Async` dispatches the listener on Spring's default `taskExecutor`. Use `@Async("name")` to give a listener its own executor and isolate it from the rest of the async pool.
 
@@ -85,16 +49,7 @@ public class SlackAlerts {
 
 A `@TransactionalEventListener` (phase `AFTER_COMMIT` by default) fires only after the surrounding transaction commits. That is useful when a listener writes to a database and should skip the write if the render ran inside a transaction that rolled back:
 
-```java
-@Component
-public class PoliPageAudit {
-
-    @TransactionalEventListener
-    public void onError(PoliPageErrorEvent event) {
-        auditRepository.save(new AuditEntry(event.exception()));
-    }
-}
-```
+<Code code={audit} lang="java" />
 
 The events fire from inside the SDK's internal threads, outside any `@Transactional` boundary of your own. A `@TransactionalEventListener` skips them with a warning ("No transaction is active") unless your calling code republishes the event under its own transaction, which is usually not what you want. Use a plain `@EventListener` for retry and error events.
 
@@ -112,24 +67,7 @@ poli-page:
 
 If you declare your own `@Bean PoliPageClient`, you take over the builder, and the starter's bridge does not run. To keep the Spring events, publish them yourself. This is what the auto-configuration does, so copy the pattern if you also need extra callbacks:
 
-```java
-@Configuration
-public class PoliPageConfig {
-
-    @Bean
-    PoliPageClient poliPageClient(PoliPageProperties props, ApplicationEventPublisher publisher) {
-        return PoliPageClient.builder()
-            .apiKey(props.apiKey())
-            .onRetry(event -> publisher.publishEvent(new PoliPageRetryEvent(this, event)))
-            .onError(t -> {
-                if (t instanceof PoliPageException ppe) {
-                    publisher.publishEvent(new PoliPageErrorEvent(this, ppe));
-                }
-            })
-            .build();
-    }
-}
-```
+<Code code={clientConfig} lang="java" />
 
 ## Gotchas
 
@@ -145,23 +83,7 @@ In WebFlux apps the events work the same way. The bridge runs on the SDK's threa
 
 ## Example
 
-```java
-@Component
-public class PoliPageObservers {
-
-    private static final Logger log = LoggerFactory.getLogger(PoliPageObservers.class);
-
-    @EventListener
-    public void onRetry(PoliPageRetryEvent event) {
-        log.warn("retry attempt={} reason={}", event.sdkEvent().attempt(), event.sdkEvent().reason());
-    }
-
-    @EventListener
-    public void onError(PoliPageErrorEvent event) {
-        log.error("gave up: code={} requestId={}", event.exception().code(), event.exception().requestId());
-    }
-}
-```
+<Code code={observers} lang="java" />
 
 ## See also
 

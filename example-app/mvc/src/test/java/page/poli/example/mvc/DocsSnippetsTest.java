@@ -9,14 +9,16 @@ import java.util.Map;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The README and these docs pages hold no Java or Kotlin of their own: they link to, or embed,
- * files that this build compiles. The docs site's build fails on a missing file or region too, but
- * it does not run when only the sources change.
+ * The README and the docs pages hold no Java or Kotlin of their own: they link to, or embed, files
+ * that this build compiles. The docs site's build fails on a missing file or region too, but it
+ * does not run when only the sources change.
  */
 class DocsSnippetsTest {
 
@@ -39,24 +41,41 @@ class DocsSnippetsTest {
     return Files.readString(ROOT.resolve(file));
   }
 
+  /** The README and every docs page, so that a new page is checked too. */
+  private static Stream<String> pages() throws IOException {
+    try (Stream<Path> files = Files.walk(ROOT.resolve("docs/src/content/docs"))) {
+      return Stream.concat(
+          Stream.of("README.md"),
+          files
+              .filter(Files::isRegularFile)
+              .map(file -> ROOT.relativize(file).toString())
+              .toList()
+              .stream());
+    }
+  }
+
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "README.md",
-        "docs/src/content/docs/concepts/actuator.mdx",
-        "docs/src/content/docs/concepts/client-access.mdx",
-        "docs/src/content/docs/concepts/configuration.mdx",
-        "docs/src/content/docs/concepts/responses.mdx",
-        "docs/src/content/docs/concepts/webflux.mdx"
-      })
+  @MethodSource("pages")
   void hasNoJavaOrKotlinFence(String page) throws IOException {
     assertThat(CODE_FENCE.matcher(read(page)).results().map(MatchResult::group)).isEmpty();
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"actuator", "client-access", "configuration", "responses", "webflux"})
+  @ValueSource(
+      strings = {
+        "concepts/actuator",
+        "concepts/client-access",
+        "concepts/configuration",
+        "concepts/responses",
+        "concepts/webflux",
+        "getting-started/quick-start",
+        "production/errors",
+        "production/observability",
+        "production/testing",
+        "reference/api"
+      })
   void everyEmbeddedSnippetExists(String page) throws IOException {
-    String text = read("docs/src/content/docs/concepts/" + page + ".mdx");
+    String text = read("docs/src/content/docs/" + page + ".mdx");
     Map<String, String> imports =
         RAW_IMPORT
             .matcher(text)

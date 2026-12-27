@@ -3,7 +3,14 @@ title: Testing
 description: Stub PoliPageClient with @MockitoBean, assert events and configuration, drive a WireMock server, and gate one smoke test on a sandbox key.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import boot32Test from '@repo/example-app/mvc/src/snippets/java/com/example/billing/Boot32InvoiceControllerTest.java?raw';
+import eventsTest from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageEventsTest.java?raw';
+import propertiesTest from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPagePropertiesValidationTest.java?raw';
+import renderFlowTest from '@repo/example-app/mvc/src/snippets/java/com/example/billing/FullRenderFlowTest.java?raw';
+import smokeTest from '@repo/example-app/mvc/src/snippets/java/com/example/billing/PoliPageSmokeIT.java?raw';
+import controllerTest from '@repo/example-app/mvc/src/snippets/java/com/example/billing/InvoiceControllerTest.java?raw';
 
 A test that calls `api.poli.page` is slow, brittle and uses up your quota. A test that ignores the SDK misses the wiring the starter is responsible for. The test pyramid for an app that uses the starter is: most tests stub `PoliPageClient` at the bean level (fast, no network), one or two integration tests use a WireMock server (no quota), and one smoke test calls the live API with a `pp_sandbox_` key, gated on that key. The starter follows the same pyramid. This page covers the techniques an application that uses the starter should adopt.
 
@@ -17,104 +24,27 @@ Spring Boot's `@MockitoBean` (Boot 3.4 and later) replaces a bean in the test co
 
 ### Spring Boot 3.2 and 3.3
 
-`@MockitoBean` shipped in Spring Boot 3.4. Earlier versions use `@MockBean` from `org.springframework.boot.test.mock.mockito`, which is deprecated in 3.4:
+`@MockitoBean` shipped in Spring Boot 3.4. Earlier versions use `@MockBean` from `org.springframework.boot.test.mock.mockito`, which is deprecated in 3.4. Declare the client with it; the rest of the test stays as in the Example:
 
-```java
-@WebMvcTest(InvoiceController.class)
-class InvoiceControllerTest {
-    @Autowired MockMvc mvc;
-    @MockBean PoliPageClient client;
-    // ... same test body
-}
-```
+<Code code={region(boot32Test, 'mock-bean')} lang="java" />
 
 ## Assert events
 
 To check that the retry hook publishes the right `ApplicationEvent`, record the publications with `@RecordApplicationEvents`, which is part of `spring-test`. It collects every event published during the test method and lets you assert on the stream:
 
-```java
-@SpringBootTest
-@RecordApplicationEvents
-class PoliPageEventsTest {
-
-    @Autowired ApplicationEvents events;
-    @Autowired PoliPageEventBridge bridge;
-
-    @Test
-    void retryEventPublishedFromBridge() {
-        bridge.onRetry(new RetryEvent(1, Duration.ofMillis(500), 502, "5xx"));
-
-        assertThat(events.stream(PoliPageRetryEvent.class))
-            .singleElement()
-            .satisfies(e -> {
-                assertThat(e.sdkEvent().attempt()).isEqualTo(1);
-                assertThat(e.sdkEvent().reason()).isEqualTo("5xx");
-            });
-    }
-}
-```
+<Code code={eventsTest} lang="java" />
 
 ## Test the configuration
 
 Use `ApplicationContextRunner` for tests at the auto-configuration level. It is much faster than `@SpringBootTest` and gives you exact control over property values. Only a missing or blank key fails startup. A key that does not look like one starts the context with one warning, and the API decides whether it is valid.
 
-```java
-class PoliPagePropertiesValidationTest {
-
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(PoliPageAutoConfiguration.class));
-
-    @Test
-    void rejectsBlankKey() {
-        runner.withPropertyValues("poli-page.api-key=")
-            .run(context -> assertThat(context).hasFailed());
-    }
-
-    @Test
-    void acceptsValidKey() {
-        runner.withPropertyValues("poli-page.api-key=pp_sandbox_0123456789abcdef0123456789abcdef")
-            .run(context -> assertThat(context).hasNotFailed()
-                .hasSingleBean(PoliPageClient.class));
-    }
-}
-```
+<Code code={propertiesTest} lang="java" />
 
 ## WireMock
 
 When you want to drive a full request through the SDK without calling the real API, point the starter at a WireMock instance with `poli-page.base-url`:
 
-```java
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class FullRenderFlowTest {
-
-    static WireMockServer wiremock;
-
-    @DynamicPropertySource
-    static void poliPageBaseUrl(DynamicPropertyRegistry registry) {
-        wiremock = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        wiremock.start();
-        registry.add("poli-page.base-url", wiremock::baseUrl);
-        registry.add("poli-page.api-key", () -> "pp_sandbox_0123456789abcdef0123456789abcdef");
-    }
-
-    @AfterAll
-    static void stopWiremock() { wiremock.stop(); }
-
-    @Test
-    void controllerReturnsPdfFromStubbedApi() throws Exception {
-        wiremock.stubFor(post("/v1/render").willReturn(okJson("""
-            {
-              "documentId": "doc_x",
-              "presignedPdfUrl": "%s/files/doc_x.pdf"
-            }
-            """.formatted(wiremock.baseUrl()))));
-        wiremock.stubFor(get("/files/doc_x.pdf").willReturn(
-            aResponse().withHeader("Content-Type", "application/pdf").withBody("%PDF-fake")));
-
-        // ... exercise the controller via TestRestTemplate, assert the response
-    }
-}
-```
+<Code code={renderFlowTest} lang="java" />
 
 This is useful to verify the whole chain (controller, SDK, HTTP, response) and specific failure modes, for example how your controller reacts to a 429 from Poli Page. For most tests, a stubbed `PoliPageClient` is enough.
 
@@ -122,26 +52,7 @@ This is useful to verify the whole chain (controller, SDK, HTTP, response) and s
 
 The starter's own `RenderAgainstDevelopApiIT` is the template. Adopt the same gate for your smoke test:
 
-```java
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@EnabledIfEnvironmentVariable(named = "POLI_PAGE_API_KEY", matches = "pp_sandbox_.+")
-class PoliPageSmokeIT {
-
-    @LocalServerPort int port;
-    @Autowired TestRestTemplate rest;
-
-    @Test
-    void rendersWelcomePdf() {
-        ResponseEntity<byte[]> response = rest.getForEntity(
-            "http://localhost:" + port + "/welcome.pdf", byte[].class);
-
-        assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(response.getHeaders().getContentType())
-            .isEqualTo(MediaType.APPLICATION_PDF);
-        assertThat(new String(response.getBody(), 0, 5, ISO_8859_1)).isEqualTo("%PDF-");
-    }
-}
-```
+<Code code={smokeTest} lang="java" />
 
 `@EnabledIfEnvironmentVariable` (JUnit 5) skips the whole class unless `POLI_PAGE_API_KEY` is a sandbox key. Local runs stay green without a key, and the smoke test never renders into a counted environment (`live`, or one created on Pro+).
 
@@ -171,30 +82,7 @@ You can run the starter's own contract tests against its two example apps with `
 
 ## Example
 
-```java
-@WebMvcTest(InvoiceController.class)
-@Import(PoliPageResponses.class)  // the real helper; the SDK auto-configuration stays out of the slice
-class InvoiceControllerTest {
-
-    @Autowired MockMvc mvc;
-    @MockitoBean PoliPageClient client;
-
-    @Test
-    void rendersInvoicePdf() throws Exception {
-        Render render = mock(Render.class);
-        when(client.render()).thenReturn(render);
-        when(render.pdf(any(RenderInput.class)))
-            .thenReturn("%PDF-1.4 fake-bytes".getBytes(StandardCharsets.ISO_8859_1));
-
-        mvc.perform(get("/invoices/123.pdf"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Type", "application/pdf"))
-            .andExpect(header().string("Content-Disposition",
-                containsString("filename=\"invoice-123.pdf\"")))
-            .andExpect(content().bytes("%PDF-1.4 fake-bytes".getBytes(StandardCharsets.ISO_8859_1)));
-    }
-}
-```
+<Code code={controllerTest} lang="java" />
 
 ## See also
 

@@ -9,7 +9,7 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 - Requires `page.poli:sdk` 0.29.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
 - Contract tests run against the API contract v0.29.0 (contract format 4). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
 - Contract tests also check each example app's demo manifest against the contract's demo routes.
-- The README and the concept pages (actuator, client access, configuration, responses, WebFlux) no longer hold Java or Kotlin of their own: they link to, or embed, files that the build compiles. The contract tests also check that the README and the docs name every demo route of the contract.
+- The README and the docs pages no longer hold Java or Kotlin of their own: they link to, or embed, files that the build compiles (the API reference lists most signatures as text). The contract tests also check that the README and the docs name every demo route of the contract.
 - The example apps' demo page "Get" call now requests `GET /documents/{id}`, which answers a `302` to the presigned PDF URL, instead of `GET /documents/{id}/raw`, which answers the descriptor.
 
 ### Added

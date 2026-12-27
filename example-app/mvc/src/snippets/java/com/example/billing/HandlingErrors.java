@@ -14,6 +14,7 @@ import page.poli.sdk.input.RenderInput;
 class HandlingErrors {
 
   byte[] render(PoliPageClient client, RenderInput input) {
+    // #region handling
     try {
       return client.render().pdf(input);
     } catch (PoliPageAuthException e) {
@@ -32,5 +33,6 @@ class HandlingErrors {
       // anything else: a 5xx, or match on e.code() (invalid_response, io_error)
       throw e;
     }
+    // #endregion handling
   }
 }

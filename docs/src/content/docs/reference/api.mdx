@@ -3,6 +3,11 @@ title: API
 description: The public surface of the Spring Boot starters - the auto-configuration module, the MVC starter and the WebFlux starter - on one page.
 ---
 
+import { Code } from '@astrojs/starlight/components';
+import { region } from '@repo/docs/src/snippet.js';
+import properties from '@repo/poli-page-spring-boot-autoconfigure/src/main/java/page/poli/sdk/spring/PoliPageProperties.java?raw';
+import durationRange from '@repo/poli-page-spring-boot-autoconfigure/src/main/java/page/poli/sdk/spring/validation/DurationRange.java?raw';
+
 The integration ships three Maven artifacts under the `page.poli` group. All three are at version `0.17.0` and require `page.poli:sdk` `0.17.x`. The two starters wrap the same auto-configuration module and differ in the web stack they target.
 
 | Artifact | Package | Brings |
@@ -30,82 +35,42 @@ The client bean passes `apiKey` to the SDK builder and calls `baseUrl`, `request
 
 ### PoliPageProperties
 
-```java
-@ConfigurationProperties("poli-page")
-@Validated
-public record PoliPageProperties(
-    @NotBlank String apiKey,
-    @Nullable URI baseUrl,
-    @Nullable @DurationRange(minMillis = 1_000L, maxMillis = 600_000L) Duration requestTimeout,
-    @Valid @DefaultValue Retries retries,
-    @Valid @DefaultValue Health health,
-    @Valid @DefaultValue Metrics metrics,
-    @Valid @DefaultValue Events events,
-    @Valid @DefaultValue ErrorHandler errorHandler) {
+<Code code={region(properties, 'record')} lang="java" />
 
-  public record Retries(
-      @Nullable @Min(0) @Max(10) Integer maxRetries,
-      @Nullable Integer maxAttempts,
-      @Nullable @DurationRange(minMillis = 0L, maxMillis = 30_000L) Duration delay) {}
-
-  public record Health(@DefaultValue("true") boolean enabled) {}
-  public record Metrics(@DefaultValue("true") boolean enabled) {}
-  public record Events(@DefaultValue("true") boolean enabled) {}
-  public record ErrorHandler(@DefaultValue("true") boolean enabled) {}
-}
-```
+The nested records are `Retries(Integer maxRetries, Integer maxAttempts, Duration delay)`, and `Health`, `Metrics`, `Events` and `ErrorHandler`, each with one `boolean enabled` that defaults to `true`.
 
 A missing or blank `apiKey` fails the binding with a `BindValidationException`. See [Configuration](../../concepts/configuration/) for every option, its default and its range.
 
 ### DurationRange
 
-```java
-@Constraint(validatedBy = DurationRangeValidator.class)
-public @interface DurationRange {
-  long minMillis() default 0L;
-  long maxMillis() default Long.MAX_VALUE;
-  String message() default "must be a Duration between {minMillis} ms and {maxMillis} ms";
-}
-```
+<Code code={region(durationRange, 'annotation')} lang="java" />
 
 A Bean Validation constraint for `Duration` values, in `page.poli.sdk.spring.validation`. It applies to record components, fields and parameters.
 
 ### PoliPageEventBridge
 
-```java
-public final class PoliPageEventBridge {
-  public PoliPageEventBridge(ApplicationEventPublisher publisher);
-  public void onRetry(RetryEvent event);
-  public void onError(Throwable cause);
-}
-```
+A `public final class`:
+
+- `PoliPageEventBridge(ApplicationEventPublisher publisher)`
+- `void onRetry(RetryEvent event)`
+- `void onError(Throwable cause)`
 
 `onRetry` publishes a `PoliPageRetryEvent`. `onError` publishes a `PoliPageErrorEvent` when `cause` is a `PoliPageException` and drops any other `Throwable`. The constructor rejects a `null` publisher.
 
 ### PoliPageRetryEvent and PoliPageErrorEvent
 
-```java
-public final class PoliPageRetryEvent extends ApplicationEvent {
-  public PoliPageRetryEvent(Object source, RetryEvent sdkEvent);
-  public RetryEvent sdkEvent();
-}
+Both are `public final` and extend `ApplicationEvent`.
 
-public final class PoliPageErrorEvent extends ApplicationEvent {
-  public PoliPageErrorEvent(Object source, PoliPageException exception);
-  public PoliPageException exception();
-}
-```
+| Class | Constructor | Accessor |
+| --- | --- | --- |
+| `PoliPageRetryEvent` | `PoliPageRetryEvent(Object source, RetryEvent sdkEvent)` | `RetryEvent sdkEvent()` |
+| `PoliPageErrorEvent` | `PoliPageErrorEvent(Object source, PoliPageException exception)` | `PoliPageException exception()` |
 
 The package is `page.poli.sdk.spring.event`. The SDK's `RetryEvent` is a record with `attempt`, `delay`, `statusCode` and `reason`. Both constructors reject a `null` payload. See [Observability](../../production/observability/).
 
 ### PoliPageExceptionHandler
 
-```java
-public abstract class PoliPageExceptionHandler {
-  protected PoliPageExceptionHandler();
-  public ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex);
-}
-```
+A `public abstract class` with a `protected` constructor and one method, `ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex)`.
 
 Answers the SDK's `toPayload()` as JSON, with the payload's `status` as the HTTP status or `500` when the payload has none, and logs it (`ERROR` for a 5xx or no status, `WARN` otherwise). It is not an advice itself. Each starter registers a `@RestControllerAdvice` subclass. See [Errors](../../production/errors/).
 
@@ -119,24 +84,20 @@ Answers the SDK's `toPayload()` as JSON, with the payload's `status` as the HTTP
 
 ### PoliPageHealthIndicator
 
-```java
-public final class PoliPageHealthIndicator implements HealthIndicator {
-  public PoliPageHealthIndicator(PoliPageProperties props);
-  public Health health();
-}
-```
+A `public final class` that implements `HealthIndicator`:
+
+- `PoliPageHealthIndicator(PoliPageProperties props)`
+- `Health health()`
 
 Package `page.poli.sdk.spring.actuator`. It sends `GET /v1/health`, with a 2 second timeout, to the host of `poli-page.base-url` (`https://api.poli.page` when unset). `UP` on HTTP `200` with the `baseUrl` detail set to the host name. `DOWN` with a `status` detail on any other status, and `DOWN` with the exception on a transport failure. See [Actuator](../../concepts/actuator/).
 
 ### PoliPageMetrics
 
-```java
-public final class PoliPageMetrics implements MeterBinder {
-  public void bindTo(MeterRegistry registry);
-  @EventListener public void onRetry(PoliPageRetryEvent event);
-  @EventListener public void onError(PoliPageErrorEvent event);
-}
-```
+A `public final class` that implements `MeterBinder`:
+
+- `void bindTo(MeterRegistry registry)`
+- `void onRetry(PoliPageRetryEvent event)`, an `@EventListener`
+- `void onError(PoliPageErrorEvent event)`, an `@EventListener`
 
 Package `page.poli.sdk.spring.metrics`. It registers three meters:
 
@@ -159,18 +120,16 @@ Package `page.poli.sdk.spring.metrics`. It registers three meters:
 
 ### PoliPageResponses
 
-```java
-public final class PoliPageResponses {
-  public ResponseEntity<byte[]> bytes(byte[] pdf, String filename);
-  public ResponseEntity<byte[]> bytes(byte[] pdf, String filename, boolean inline);
-  public ResponseEntity<StreamingResponseBody> stream(InputStream stream, String filename);
-  public ResponseEntity<StreamingResponseBody> stream(InputStream stream, String filename, boolean inline);
-  public ResponseEntity<String> preview(DocumentPreviewResult preview);
-  public ResponseEntity<Void> documentRedirect(DocumentDescriptor descriptor);
-}
-```
+A `public final class`, in `page.poli.sdk.spring.web`:
 
-Package `page.poli.sdk.spring.web`. The class is stateless and immutable.
+- `ResponseEntity<byte[]> bytes(byte[] pdf, String filename)`
+- `ResponseEntity<byte[]> bytes(byte[] pdf, String filename, boolean inline)`
+- `ResponseEntity<StreamingResponseBody> stream(InputStream stream, String filename)`
+- `ResponseEntity<StreamingResponseBody> stream(InputStream stream, String filename, boolean inline)`
+- `ResponseEntity<String> preview(DocumentPreviewResult preview)`
+- `ResponseEntity<Void> documentRedirect(DocumentDescriptor descriptor)`
+
+The class is stateless and immutable.
 
 - `bytes` answers `200` with `Content-Type: application/pdf`, `Content-Length`, `Content-Disposition` (`attachment`, or `inline` when `inline` is `true`), `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`.
 - `stream` answers `200` with the same headers except `Content-Length`. The helper owns `stream` and closes it after the body is written, or when the client disconnects.
@@ -181,17 +140,10 @@ Package `page.poli.sdk.spring.web`. The class is stateless and immutable.
 
 ### PoliPageWebMvcExceptionHandler
 
-```java
-@RestControllerAdvice
-@Order(Ordered.LOWEST_PRECEDENCE)
-public class PoliPageWebMvcExceptionHandler extends PoliPageExceptionHandler {
-  public PoliPageWebMvcExceptionHandler();
-  @Override
-  public ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex);
-  @ExceptionHandler(PoliPageException.class)
-  public ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex, HttpServletResponse response);
-}
-```
+A `public class` that extends `PoliPageExceptionHandler`, annotated `@RestControllerAdvice` and `@Order(Ordered.LOWEST_PRECEDENCE)`. Both its methods return `ResponseEntity<ErrorPayload>`:
+
+- `handlePoliPageException(PoliPageException ex)`, an override
+- `handlePoliPageException(PoliPageException ex, HttpServletResponse response)`, its `@ExceptionHandler(PoliPageException.class)`
 
 The one-argument method finds the current response through `RequestContextHolder`. Both methods remove the content headers already set on an uncommitted response (`Content-Disposition`, `Content-Length`, `Content-Encoding`, `Content-Range`, `Content-Language`, `Content-Type`) and keep the others. On a committed response they write nothing and rethrow the error.
 
@@ -209,32 +161,21 @@ The one-argument method finds the current response through `RequestContextHolder
 
 ### PoliPageReactiveResponses
 
-```java
-public final class PoliPageReactiveResponses {
-  public PoliPageReactiveResponses(DataBufferFactory bufferFactory);
-  public Mono<ResponseEntity<byte[]>> bytes(CompletableFuture<byte[]> future, String filename);
-  public Mono<ResponseEntity<byte[]>> bytes(CompletableFuture<byte[]> future, String filename, boolean inline);
-  public Mono<ResponseEntity<Flux<DataBuffer>>> stream(CompletableFuture<InputStream> future, String filename);
-  public Mono<ResponseEntity<Flux<DataBuffer>>> stream(CompletableFuture<InputStream> future, String filename, boolean inline);
-  public Mono<ResponseEntity<String>> previewFromDocument(CompletableFuture<DocumentPreviewResult> future);
-  public Mono<ResponseEntity<Void>> documentRedirect(CompletableFuture<DocumentDescriptor> future);
-}
-```
+A `public final class`, in `page.poli.sdk.spring.reactive`:
 
-Package `page.poli.sdk.spring.reactive`. The headers are those of `PoliPageResponses`. Every method wraps its future in `Mono.fromFuture(future, false)`, so cancelling the `Mono` cancels the future. `stream` reads the `InputStream` in 8 KB buffers from the injected `DataBufferFactory`. See [WebFlux](../../concepts/webflux/).
+- `PoliPageReactiveResponses(DataBufferFactory bufferFactory)`
+- `Mono<ResponseEntity<byte[]>> bytes(CompletableFuture<byte[]> future, String filename)`
+- `Mono<ResponseEntity<byte[]>> bytes(CompletableFuture<byte[]> future, String filename, boolean inline)`
+- `Mono<ResponseEntity<Flux<DataBuffer>>> stream(CompletableFuture<InputStream> future, String filename)`
+- `Mono<ResponseEntity<Flux<DataBuffer>>> stream(CompletableFuture<InputStream> future, String filename, boolean inline)`
+- `Mono<ResponseEntity<String>> previewFromDocument(CompletableFuture<DocumentPreviewResult> future)`
+- `Mono<ResponseEntity<Void>> documentRedirect(CompletableFuture<DocumentDescriptor> future)`
+
+The headers are those of `PoliPageResponses`. Every method wraps its future in `Mono.fromFuture(future, false)`, so cancelling the `Mono` cancels the future. `stream` reads the `InputStream` in 8 KB buffers from the injected `DataBufferFactory`. See [WebFlux](../../concepts/webflux/).
 
 ### PoliPageWebFluxExceptionHandler
 
-```java
-@RestControllerAdvice
-@Order(Ordered.LOWEST_PRECEDENCE)
-public class PoliPageWebFluxExceptionHandler extends PoliPageExceptionHandler {
-  public PoliPageWebFluxExceptionHandler();
-  @Override
-  @ExceptionHandler(PoliPageException.class)
-  public ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex);
-}
-```
+A `public class` that extends `PoliPageExceptionHandler`, annotated `@RestControllerAdvice` and `@Order(Ordered.LOWEST_PRECEDENCE)`. It overrides `ResponseEntity<ErrorPayload> handlePoliPageException(PoliPageException ex)` as its `@ExceptionHandler(PoliPageException.class)`.
 
 ## Properties
 
