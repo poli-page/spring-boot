@@ -52,7 +52,7 @@ The MVC app's `ContractTest` also runs `check-consumer.py docs`: the README and 
 
 ### Docs snippets
 
-The README and the docs pages hold no Java or Kotlin of their own. A page embeds a file, or the lines of it between `// #region name` and `// #endregion name`, with Starlight's `<Code>` component and `docs/src/snippet.js`. Code that only the docs need goes in `example-app/<mvc|webflux>/src/snippets/java`, which the tests compile. The testing page's snippets are compiled there too, not run, and `InvoiceControllerTest` only with Spring Boot 3.4 or later (`-PspringBootVersion=3.4.+`). `DocsSnippetsTest` checks the fences, the embedded files and regions, and the README's links.
+The README and the docs pages hold no Java or Kotlin of their own. A page embeds a file, or the lines of it between `// #region name` and `// #endregion name`, with Starlight's `<Code>` component and `docs/src/snippet.js`. Code that only the docs need goes in `example-app/<mvc|webflux>/src/snippets/java`, which the tests compile. The testing page's snippets are compiled there too, not run, and `InvoiceControllerTest` only with Spring Boot 3.4 or later (`-PspringBootVersion=3.4.+`). `DocsSnippetsTest` checks the fences, the embedded files and regions, and the README's links. The exception is `reference/api.mdx`: it lists most signatures as inline code, which nothing checks, so update it by hand when a public signature changes.
 
 ### Integration tests
 

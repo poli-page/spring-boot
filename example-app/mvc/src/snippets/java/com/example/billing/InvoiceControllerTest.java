@@ -22,8 +22,8 @@ import page.poli.sdk.input.RenderInput;
 import page.poli.sdk.spring.web.PoliPageResponses;
 
 @WebMvcTest(InvoiceController.class)
-@Import(
-    PoliPageResponses.class) // the real helper; the SDK auto-configuration stays out of the slice
+// The real helper; the SDK auto-configuration stays out of the slice.
+@Import(PoliPageResponses.class)
 class InvoiceControllerTest {
 
   @Autowired MockMvc mvc;

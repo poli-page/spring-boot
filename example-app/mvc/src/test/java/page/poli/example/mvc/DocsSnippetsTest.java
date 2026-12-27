@@ -3,6 +3,7 @@ package page.poli.example.mvc;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -13,7 +14,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The README and the docs pages hold no Java or Kotlin of their own: they link to, or embed, files
@@ -60,22 +60,24 @@ class DocsSnippetsTest {
     assertThat(CODE_FENCE.matcher(read(page)).results().map(MatchResult::group)).isEmpty();
   }
 
+  /** The pages that import a repository file as text, a new one included. */
+  private static Stream<String> pagesWithEmbeds() throws IOException {
+    return pages()
+        .filter(
+            page -> {
+              try {
+                String text = read(page);
+                return text.contains("from '@repo/") && text.contains("?raw'");
+              } catch (IOException e) {
+                throw new UncheckedIOException(e);
+              }
+            });
+  }
+
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "concepts/actuator",
-        "concepts/client-access",
-        "concepts/configuration",
-        "concepts/responses",
-        "concepts/webflux",
-        "getting-started/quick-start",
-        "production/errors",
-        "production/observability",
-        "production/testing",
-        "reference/api"
-      })
+  @MethodSource("pagesWithEmbeds")
   void everyEmbeddedSnippetExists(String page) throws IOException {
-    String text = read("docs/src/content/docs/" + page + ".mdx");
+    String text = read(page);
     Map<String, String> imports =
         RAW_IMPORT
             .matcher(text)
