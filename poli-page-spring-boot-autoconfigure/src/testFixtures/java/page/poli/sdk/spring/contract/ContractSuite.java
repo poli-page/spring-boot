@@ -205,7 +205,11 @@ public final class ContractSuite {
           "curl",
           "-fsSL",
           "--retry",
-          "3",
+          "12",
+          "--retry-delay",
+          "5",
+          "--retry-max-time",
+          "90",
           "-o",
           script.toString(),
           checkScriptUrl(pin));
