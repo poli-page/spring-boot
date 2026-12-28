@@ -6,8 +6,8 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 ### Changed
 
-- Requires `page.poli:sdk` 0.29.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE` and `PROOF_SIGNING_UNAVAILABLE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
-- Contract tests run against the API contract v0.29.0 (contract format 4). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
+- Requires `page.poli:sdk` 0.29.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
+- Contract tests run against the API contract v0.31.0 (contract format 4). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
 - Contract tests also check each example app's demo manifest against the contract's demo routes.
 - The README and the docs pages no longer hold Java or Kotlin of their own: they link to, or embed, files that the build compiles (the API reference lists most signatures as text). The contract tests also check that the README and the docs name every demo route of the contract.
 - The example apps' demo page "Get" call now requests `GET /documents/{id}`, which answers a `302` to the presigned PDF URL, instead of `GET /documents/{id}/raw`, which answers the descriptor.
@@ -15,6 +15,7 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 ### Added
 
 - The docs list the two new 403 codes, both surfaced as `PoliPageAuthException` and not retried: `PROJECT_ROLE_REQUIRED` (the caller's role on a restricted project is too low; the body names `requiredRole`) and `PROJECT_ACCESS_REQUIRES_PRO` (project-level access needs the Pro plan). They also say that `IO_ERROR` covers `documents().verifyFile(...)` failing to read the file.
+- The docs list the new 422 code `UNSUPPORTED_FEATURE`, on a render, a preview and `documents().thumbnails`: the document uses something the renderer does not support, named in the message. It is surfaced as `PoliPageValidationException` and not retried.
 - `PoliPageDocumentModule`: a descriptor's `deleteAfter` is written as the API writes it, with milliseconds (`2026-10-06T09:45:22.000Z`).
 - The example apps answer `GET /render/preview`, `GET /documents/{id}/proof`, `GET /documents/{id}/verify` and `GET /me`, and their demo page lists these four calls.
 
