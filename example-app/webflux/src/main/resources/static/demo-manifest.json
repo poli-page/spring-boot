@@ -86,7 +86,7 @@
       "route": "/documents/{id}/thumbnails",
       "fields": ["width", "format"],
       "needsDocument": true,
-      "code": "ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);"
+      "code": "ThumbnailOptions.Builder options = ThumbnailOptions.builder();\nif (w != null) options.width(w);\nif (f != null) options.format(f);\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options.build()))\n    .map(ResponseEntity::ok);"
     },
     {
       "id": "documents-proof",

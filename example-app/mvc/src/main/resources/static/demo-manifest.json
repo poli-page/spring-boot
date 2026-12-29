@@ -84,9 +84,9 @@
       "call": "documents().thumbnails()",
       "method": "GET",
       "route": "/documents/{id}/thumbnails",
-      "fields": ["width"],
+      "fields": ["width", "format"],
       "needsDocument": true,
-      "code": "List<Thumbnail> thumbnails =\n    client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());"
+      "code": "ThumbnailOptions.Builder options = ThumbnailOptions.builder();\nif (w != null) options.width(w);\nif (f != null) options.format(f);\nList<Thumbnail> thumbnails = client.documents().thumbnails(id, options.build());"
     },
     {
       "id": "documents-proof",

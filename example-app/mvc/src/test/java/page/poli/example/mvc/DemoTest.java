@@ -1,10 +1,8 @@
 package page.poli.example.mvc;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -370,48 +368,54 @@ class DemoTest {
                     .withBody("{\"thumbnails\": []}")));
   }
 
-  @ParameterizedTest(name = "{0} sends width {1} and format {2}")
+  @ParameterizedTest(name = "{0} sends {1}")
   @CsvSource(
       delimiter = '|',
       textBlock =
           """
-          /documents/doc_1/thumbnails                       | 240  | png
-          /documents/doc_1/thumbnails?width=64              | 64   | png
-          /documents/doc_1/thumbnails?width=1200&format=webp | 1200 | webp
-          /documents/doc_1/thumbnails?format=jpeg           | 240  | jpeg
+          ''                      | {}
+          ?width=&format=         | {}
+          ?width=64               | {"thumbnails": {"width": 64}}
+          ?width=1200&format=webp | {"thumbnails": {"width": 1200, "format": "webp"}}
+          ?format=jpeg            | {"thumbnails": {"format": "jpeg"}}
           """)
-  void thumbnailsPassWidthAndFormatToTheSdk(String path, int width, String format) {
+  void thumbnailsSendTheSdkOnlyTheOptionsTheQueryGives(String query, String sent) {
     stubThumbnails();
 
-    ResponseEntity<String> response = rest.getForEntity(path, String.class);
+    ResponseEntity<String> response =
+        rest.getForEntity("/documents/doc_1/thumbnails" + query, String.class);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     api.verify(
         1,
         postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails"))
-            .withRequestBody(matchingJsonPath("$.thumbnails.width", equalTo(String.valueOf(width))))
-            .withRequestBody(matchingJsonPath("$.thumbnails.format", equalTo(format))));
+            .withRequestBody(equalToJson(sent)));
   }
 
-  @ParameterizedTest(name = "{0} answers 400 naming {1}")
+  @ParameterizedTest(name = "{0} answers 400: {1}")
   @CsvSource(
       delimiter = '|',
       textBlock =
           """
-          width=63      | width
-          width=1201    | width
-          width=wide    | width
-          format=gif    | format
-          format=PNG    | format
+          width=63   | width must be an integer from 64 to 1200
+          width=1201 | width must be an integer from 64 to 1200
+          width=wide | width must be an integer
+          format=gif | format must be png, jpeg or webp
+          format=PNG | format must be png, jpeg or webp
           """)
-  void thumbnailsRejectOutOfRangeValues(String query, String parameter) throws Exception {
+  void thumbnailsRejectInvalidValues(String query, String message) throws Exception {
     ResponseEntity<String> response =
         rest.getForEntity("/documents/doc_1/thumbnails?" + query, String.class);
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(response.getHeaders().getContentType().toString()).startsWith("application/json");
     JSONAssert.assertEquals(
-        "{\"status\": 400, \"parameter\": \"%s\"}".formatted(parameter), response.getBody(), false);
+        """
+        {"code": "VALIDATION_ERROR", "message": "%s", "status": 400, "requestId": null}
+        """
+            .formatted(message),
+        response.getBody(),
+        true);
     assertThat(api.getAllServeEvents()).isEmpty();
   }
 

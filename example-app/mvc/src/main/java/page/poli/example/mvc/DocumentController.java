@@ -2,7 +2,6 @@ package page.poli.example.mvc;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
-import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import page.poli.sdk.PoliPageClient;
+import page.poli.sdk.exception.ErrorPayload;
 import page.poli.sdk.model.DocumentDescriptor;
 import page.poli.sdk.model.DocumentPreviewResult;
 import page.poli.sdk.model.DocumentProofResult;
@@ -67,42 +67,49 @@ public class DocumentController {
   }
 
   /**
-   * Optional {@code width} ({@value #MIN_WIDTH} to {@value #MAX_WIDTH}, default 240) and {@code
-   * format} ({@code png}, {@code jpeg} or {@code webp}, default {@code png}); anything else answers
-   * 400 with a JSON body naming the parameter.
+   * Optional {@code width} ({@value #MIN_WIDTH} to {@value #MAX_WIDTH}) and {@code format} ({@code
+   * png}, {@code jpeg} or {@code webp}); one left out or empty is not sent, so the API's default
+   * applies. Anything else answers 400 {@code VALIDATION_ERROR}.
    */
   @GetMapping("/{id}/thumbnails")
   public ResponseEntity<?> thumbnails(
       @PathVariable String id,
-      @RequestParam(defaultValue = "240") String width,
-      @RequestParam(defaultValue = "png") String format) {
-    int w;
-    try {
-      w = Integer.parseInt(width);
-    } catch (NumberFormatException e) {
-      w = -1;
+      @RequestParam(defaultValue = "") String width,
+      @RequestParam(defaultValue = "") String format) {
+    Integer w = null;
+    if (!width.isEmpty()) {
+      try {
+        w = Integer.valueOf(width);
+      } catch (NumberFormatException e) {
+        return badRequest("width must be an integer");
+      }
+      if (w < MIN_WIDTH || w > MAX_WIDTH) {
+        return badRequest("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
+      }
     }
-    if (w < MIN_WIDTH || w > MAX_WIDTH) {
-      return badRequest("width", "width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
+    ThumbnailFormat f = null;
+    if (!format.isEmpty()) {
+      f =
+          switch (format) {
+            case "png" -> ThumbnailFormat.PNG;
+            case "jpeg" -> ThumbnailFormat.JPEG;
+            case "webp" -> ThumbnailFormat.WEBP;
+            default -> null;
+          };
+      if (f == null) {
+        return badRequest("format must be png, jpeg or webp");
+      }
     }
-    ThumbnailFormat f =
-        switch (format) {
-          case "png" -> ThumbnailFormat.PNG;
-          case "jpeg" -> ThumbnailFormat.JPEG;
-          case "webp" -> ThumbnailFormat.WEBP;
-          default -> null;
-        };
-    if (f == null) {
-      return badRequest("format", "format must be png, jpeg or webp");
-    }
-    List<Thumbnail> thumbnails =
-        client.documents().thumbnails(id, ThumbnailOptions.builder().width(w).format(f).build());
+    ThumbnailOptions.Builder options = ThumbnailOptions.builder();
+    if (w != null) options.width(w);
+    if (f != null) options.format(f);
+    List<Thumbnail> thumbnails = client.documents().thumbnails(id, options.build());
     return ResponseEntity.ok(thumbnails);
   }
 
-  private static ResponseEntity<Map<String, Object>> badRequest(String parameter, String message) {
+  private static ResponseEntity<ErrorPayload> badRequest(String message) {
     return ResponseEntity.badRequest()
-        .body(Map.of("status", 400, "parameter", parameter, "message", message));
+        .body(new ErrorPayload("VALIDATION_ERROR", message, 400, null));
   }
 
   // #region preview
