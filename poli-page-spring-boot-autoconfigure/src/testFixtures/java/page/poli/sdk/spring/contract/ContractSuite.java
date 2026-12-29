@@ -148,11 +148,13 @@ public final class ContractSuite {
 
   /**
    * Fails unless the repository's {@code README.md} and docs pages name every {@code implDemo}
-   * route of the contract, and its CHANGELOG has an "Unreleased" entry, or an entry for a version
-   * not tagged yet, when {@code api-contract.pin} moved since the last release. The check is {@code
-   * check-consumer.py docs}, fetched and run as for {@link #checkDemoManifest(Path)}. It reads the
-   * release tags, so it first fetches the history and the tags of a shallow clone, and then also
-   * needs {@code git}.
+   * route of the contract, {@code POST /render/file} and {@code GET /errors/not-found}, its
+   * CHANGELOG has an "Unreleased" entry, or an entry for a version not tagged yet, naming the
+   * contract version when {@code api-contract.pin} moved since the last release, the pin's label
+   * tags the pinned commit on the contract mirror, and {@code sdk.pin}'s commit pins that same
+   * contract (both need the network to github.com). The check is {@code check-consumer.py docs},
+   * fetched and run as for {@link #checkDemoManifest(Path)}. It reads the release tags, so it first
+   * fetches the history and the tags of a shallow clone, and then also needs {@code git}.
    *
    * @throws AssertionError listing each thing that is not documented
    * @throws IOException when a command cannot be started

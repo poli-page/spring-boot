@@ -266,8 +266,7 @@ class ContractSuiteTest {
     Files.writeString(repository.resolve("README.md"), readme + FIXED_ROUTES);
     Files.writeString(repository.resolve("docs/src/content/docs/api.mdx"), page + FIXED_ROUTES);
     Files.writeString(repository.resolve("api-contract.pin"), mirrorPin("v0.1.0"));
-    Files.writeString(
-        repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- Contract v0.1.\n");
+    Files.writeString(repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- Contract v0.1.\n");
     git(repository, "init", "--quiet");
     useMirror(repository);
     git(repository, "add", "-A");
