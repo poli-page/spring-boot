@@ -188,3 +188,13 @@ jobs:
             echo "::error::POLI_PAGE_API_KEY is set but RenderAgainstDevelopApiIT did not run (skipped or no report). Check the key's format against the IT's @EnabledIfEnvironmentVariable."
             exit 1
           fi
+
+  # One check that sums up the PR jobs: the name the `main` ruleset requires for merges
+  # (the matrix names change with the versions tested).
+  ci:
+    if: always()
+    needs: [test, central-bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = success
+      - run: test "${{ needs.central-bundle.result }}" = success
