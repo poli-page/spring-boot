@@ -76,21 +76,20 @@ public class DocumentController {
       @PathVariable String id,
       @RequestParam(defaultValue = "") String width,
       @RequestParam(defaultValue = "") String format) {
-    ThumbnailOptions.Builder options = ThumbnailOptions.builder();
+    Integer w = null;
     if (!width.isEmpty()) {
-      int w;
       try {
-        w = Integer.parseInt(width);
+        w = Integer.valueOf(width);
       } catch (NumberFormatException e) {
         return badRequest("width must be an integer");
       }
       if (w < MIN_WIDTH || w > MAX_WIDTH) {
         return badRequest("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
       }
-      options.width(w);
     }
+    ThumbnailFormat f = null;
     if (!format.isEmpty()) {
-      ThumbnailFormat f =
+      f =
           switch (format) {
             case "png" -> ThumbnailFormat.PNG;
             case "jpeg" -> ThumbnailFormat.JPEG;
@@ -100,8 +99,10 @@ public class DocumentController {
       if (f == null) {
         return badRequest("format must be png, jpeg or webp");
       }
-      options.format(f);
     }
+    ThumbnailOptions.Builder options = ThumbnailOptions.builder();
+    if (w != null) options.width(w);
+    if (f != null) options.format(f);
     List<Thumbnail> thumbnails = client.documents().thumbnails(id, options.build());
     return ResponseEntity.ok(thumbnails);
   }

@@ -76,28 +76,29 @@ public class DocumentController {
       @PathVariable String id,
       @RequestParam(defaultValue = "") String width,
       @RequestParam(defaultValue = "") String format) {
-    ThumbnailOptions.Builder builder = ThumbnailOptions.builder();
+    Integer w = null;
     if (!width.isEmpty()) {
-      int w;
       try {
-        w = Integer.parseInt(width);
+        w = Integer.valueOf(width);
       } catch (NumberFormatException e) {
         return invalid("width must be an integer");
       }
       if (w < MIN_WIDTH || w > MAX_WIDTH) {
         return invalid("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
       }
-      builder.width(w);
     }
+    ThumbnailFormat f = null;
     if (!format.isEmpty()) {
-      ThumbnailFormat f = parseFormat(format);
+      f = parseFormat(format);
       if (f == null) {
         return invalid("format must be png, jpeg or webp");
       }
-      builder.format(f);
     }
-    ThumbnailOptions options = builder.build();
-    return Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);
+    ThumbnailOptions.Builder options = ThumbnailOptions.builder();
+    if (w != null) options.width(w);
+    if (f != null) options.format(f);
+    return Mono.fromFuture(client.documentsAsync().thumbnails(id, options.build()))
+        .map(ResponseEntity::ok);
   }
 
   private static ThumbnailFormat parseFormat(String format) {

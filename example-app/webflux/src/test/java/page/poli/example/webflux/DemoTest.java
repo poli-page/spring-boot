@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.skyscreamer.jsonassert.JSONAssert;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -425,21 +426,27 @@ class DemoTest {
           format=gif | format must be png, jpeg or webp
           format=PNG | format must be png, jpeg or webp
           """)
-  void thumbnailsInvalidValuesAnswer400WithAJsonBody(String query, String message) {
-    web.get()
-        .uri("/documents/doc_1/thumbnails?" + query)
-        .exchange()
-        .expectStatus()
-        .isBadRequest()
-        .expectHeader()
-        .contentTypeCompatibleWith("application/json")
-        .expectBody()
-        .json(
-            """
-            {"code": "VALIDATION_ERROR", "message": "%s", "status": 400, "requestId": null}
-            """
-                .formatted(message),
-            true);
+  void thumbnailsInvalidValuesAnswer400WithAJsonBody(String query, String message)
+      throws Exception {
+    String body =
+        web.get()
+            .uri("/documents/doc_1/thumbnails?" + query)
+            .exchange()
+            .expectStatus()
+            .isBadRequest()
+            .expectHeader()
+            .contentTypeCompatibleWith("application/json")
+            .expectBody(String.class)
+            .returnResult()
+            .getResponseBody();
+
+    JSONAssert.assertEquals(
+        """
+        {"code": "VALIDATION_ERROR", "message": "%s", "status": 400, "requestId": null}
+        """
+            .formatted(message),
+        body,
+        true);
 
     api.verify(0, postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails")));
   }
