@@ -148,7 +148,8 @@ class ContractSuiteTest {
 
   private static final String DEMO_CONTRACT_ME =
       """
-      {"formatVersion": 6, "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
+      {"formatVersion": 6, "sdkMethods": [{"method": "auth.whoami"}],
+       "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
       """;
 
   @ParameterizedTest(name = "added {0}, dropped {1}: {2}")
@@ -216,7 +217,7 @@ class ContractSuiteTest {
     for (ThrowingCallable check :
         List.<ThrowingCallable>of(
             () -> ContractSuite.checkDemoManifest(path, dir),
-            () -> ContractSuite.checkDocs(path, dir))) {
+            () -> ContractSuite.checkDocs(path, dir, github()))) {
       assertThatThrownBy(check)
           .isInstanceOf(AssertionError.class)
           .hasMessageContaining("POLI_CONTRACT is not set");
@@ -237,11 +238,13 @@ class ContractSuiteTest {
 
   /**
    * A tag of a local stand-in for the contract mirror, as the pin line that names it: the check
-   * asks the mirror whether the pin's label tags the pinned commit.
+   * asks the mirror whether the pin's label tags the pinned commit, and for that commit's contract.
    */
   private String mirrorPin(String label) throws Exception {
     Path mirror = Files.createDirectories(dir.resolve("github/poli-page/api-contract"));
     git(mirror, "init", "--quiet");
+    Files.writeString(mirror.resolve("contract.json"), DEMO_CONTRACT_ME);
+    git(mirror, "add", "-A");
     git(mirror, "commit", "--quiet", "--allow-empty", "-m", label);
     git(mirror, "tag", label);
     return ContractSuite.run(mirror, Map.of(), "git", "rev-parse", "HEAD").trim()
@@ -250,10 +253,9 @@ class ContractSuiteTest {
         + "\n";
   }
 
-  /** Sends the repository's requests to GitHub to the stand-in. */
-  private void useMirror(Path repository) throws Exception {
-    String github = dir.resolve("github").toUri().toString();
-    git(repository, "config", "url." + github + ".insteadOf", "https://github.com/");
+  /** Where the check finds the stand-in in place of GitHub. */
+  private String github() {
+    return dir.resolve("github").toUri().toString();
   }
 
   /** A committed integration repository whose README and docs page hold these texts. */
@@ -268,7 +270,6 @@ class ContractSuiteTest {
     Files.writeString(repository.resolve("api-contract.pin"), mirrorPin("v0.1.0"));
     Files.writeString(repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- Contract v0.1.\n");
     git(repository, "init", "--quiet");
-    useMirror(repository);
     git(repository, "add", "-A");
     git(repository, "commit", "--quiet", "-m", "one");
     git(repository, "commit", "--quiet", "--allow-empty", "-m", "two");
@@ -292,7 +293,6 @@ class ContractSuiteTest {
     if (shallow) {
       Path clone = dir.resolve("clone");
       git(dir, "clone", "--quiet", "--depth", "1", repository.toUri().toString(), clone.toString());
-      useMirror(clone);
       repository = clone;
     }
     Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
@@ -300,7 +300,7 @@ class ContractSuiteTest {
     String contractPath = Path.of("").toAbsolutePath().relativize(contract).toString();
     Path checked = repository;
 
-    ThrowingCallable check = () -> ContractSuite.checkDocs(contractPath, checked);
+    ThrowingCallable check = () -> ContractSuite.checkDocs(contractPath, checked, github());
 
     if (problem == null) {
       assertThatCode(check).doesNotThrowAnyException();
@@ -331,7 +331,8 @@ class ContractSuiteTest {
     git(repository, "commit", "--quiet", "-a", "-m", "release");
     Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
 
-    ThrowingCallable check = () -> ContractSuite.checkDocs(contract.toString(), repository);
+    ThrowingCallable check =
+        () -> ContractSuite.checkDocs(contract.toString(), repository, github());
 
     if (problem == null) {
       assertThatCode(check).doesNotThrowAnyException();

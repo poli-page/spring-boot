@@ -160,10 +160,10 @@ public final class ContractSuite {
    * @throws InterruptedException when interrupted while a command runs
    */
   public static void checkDocs() throws IOException, InterruptedException {
-    checkDocs(System.getenv("POLI_CONTRACT"), repositoryRoot());
+    checkDocs(System.getenv("POLI_CONTRACT"), repositoryRoot(), "https://github.com");
   }
 
-  static void checkDocs(String contractPath, Path repository)
+  static void checkDocs(String contractPath, Path repository, String github)
       throws IOException, InterruptedException {
     requireContract(contractPath);
     String shallow = run(repository, Map.of(), "git", "rev-parse", "--is-shallow-repository");
@@ -173,7 +173,11 @@ public final class ContractSuite {
     // The script runs in the repository, where a relative contract path would name another file.
     run(
         repository,
-        Map.of("POLI_CONTRACT", Path.of(contractPath).toAbsolutePath().toString()),
+        Map.of(
+            "POLI_CONTRACT",
+            Path.of(contractPath).toAbsolutePath().toString(),
+            "POLI_GITHUB_URL",
+            github),
         "python3",
         "-I",
         checkScript().toString(),
