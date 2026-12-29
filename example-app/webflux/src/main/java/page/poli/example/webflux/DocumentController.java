@@ -1,7 +1,6 @@
 package page.poli.example.webflux;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -12,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import page.poli.sdk.PoliPageClient;
+import page.poli.sdk.exception.ErrorPayload;
 import page.poli.sdk.model.DocumentDescriptor;
 import page.poli.sdk.model.DocumentProofResult;
 import page.poli.sdk.model.ThumbnailFormat;
@@ -66,30 +66,38 @@ public class DocumentController {
     return Mono.fromFuture(client.documentsAsync().get(id));
   }
 
+  /**
+   * Optional {@code width} ({@value #MIN_WIDTH} to {@value #MAX_WIDTH}) and {@code format} ({@code
+   * png}, {@code jpeg} or {@code webp}); one left out or empty is not sent, so the API's default
+   * applies. Anything else answers 400 {@code VALIDATION_ERROR}.
+   */
   @GetMapping("/{id}/thumbnails")
   public Mono<ResponseEntity<?>> thumbnails(
       @PathVariable String id,
-      @RequestParam(defaultValue = "240") String width,
-      @RequestParam(defaultValue = "png") String format) {
-    Integer w = parseWidth(width);
-    ThumbnailFormat f = parseFormat(format);
-    if (w == null) {
-      return invalid("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
+      @RequestParam(defaultValue = "") String width,
+      @RequestParam(defaultValue = "") String format) {
+    ThumbnailOptions.Builder builder = ThumbnailOptions.builder();
+    if (!width.isEmpty()) {
+      int w;
+      try {
+        w = Integer.parseInt(width);
+      } catch (NumberFormatException e) {
+        return invalid("width must be an integer");
+      }
+      if (w < MIN_WIDTH || w > MAX_WIDTH) {
+        return invalid("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
+      }
+      builder.width(w);
     }
-    if (f == null) {
-      return invalid("format must be one of png, jpeg, webp");
+    if (!format.isEmpty()) {
+      ThumbnailFormat f = parseFormat(format);
+      if (f == null) {
+        return invalid("format must be png, jpeg or webp");
+      }
+      builder.format(f);
     }
-    ThumbnailOptions options = ThumbnailOptions.builder().width(w).format(f).build();
+    ThumbnailOptions options = builder.build();
     return Mono.fromFuture(client.documentsAsync().thumbnails(id, options)).map(ResponseEntity::ok);
-  }
-
-  private static Integer parseWidth(String width) {
-    try {
-      int w = Integer.parseInt(width);
-      return w >= MIN_WIDTH && w <= MAX_WIDTH ? w : null;
-    } catch (NumberFormatException e) {
-      return null;
-    }
   }
 
   private static ThumbnailFormat parseFormat(String format) {
@@ -103,8 +111,7 @@ public class DocumentController {
 
   private static Mono<ResponseEntity<?>> invalid(String message) {
     return Mono.just(
-        ResponseEntity.badRequest()
-            .body(Map.of("code", "INVALID_PARAMETER", "status", 400, "message", message)));
+        ResponseEntity.badRequest().body(new ErrorPayload("VALIDATION_ERROR", message, 400, null)));
   }
 
   // #region preview

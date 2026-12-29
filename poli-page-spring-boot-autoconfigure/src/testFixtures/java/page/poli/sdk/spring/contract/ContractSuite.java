@@ -265,9 +265,9 @@ public final class ContractSuite {
     } catch (IOException e) {
       throw new AssertionError("cannot read the contract at POLI_CONTRACT=" + path + ": " + e, e);
     }
-    if (!contract.path("formatVersion").isInt() || contract.get("formatVersion").asInt() != 4) {
+    if (!contract.path("formatVersion").isInt() || contract.get("formatVersion").asInt() != 6) {
       throw new AssertionError(
-          "unsupported contract formatVersion " + contract.path("formatVersion") + " (expected 4)");
+          "unsupported contract formatVersion " + contract.path("formatVersion") + " (expected 6)");
     }
     List<JsonNode> implCases = new ArrayList<>();
     for (JsonNode c : contract.path("cases")) {

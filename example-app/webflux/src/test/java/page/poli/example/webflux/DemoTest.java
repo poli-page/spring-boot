@@ -394,50 +394,52 @@ class DemoTest {
         .isEqualTo("req_not_found");
   }
 
-  @Test
-  void thumbnailsDefaultToTheSameSizeAndFormatAsBefore() {
-    web.get().uri("/documents/doc_1/thumbnails").exchange().expectStatus().isOk();
+  @ParameterizedTest(name = "{0} sends {1}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          ''                      | {}
+          ?width=&format=         | {}
+          ?width=64               | {"thumbnails": {"width": 64}}
+          ?width=1200&format=webp | {"thumbnails": {"width": 1200, "format": "webp"}}
+          ?format=jpeg            | {"thumbnails": {"format": "jpeg"}}
+          """)
+  void thumbnailsSendTheSdkOnlyTheOptionsTheQueryGives(String query, String sent) {
+    web.get().uri("/documents/doc_1/thumbnails" + query).exchange().expectStatus().isOk();
 
     api.verify(
         postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails"))
-            .withRequestBody(
-                equalToJson("{\"thumbnails\": {\"width\": 240, \"format\": \"png\"}}")));
+            .withRequestBody(equalToJson(sent)));
   }
 
-  @ParameterizedTest(name = "width={0} format={1}")
-  @CsvSource({"64,png", "600,jpeg", "1200,webp"})
-  void thumbnailsPassWidthAndFormatToTheSdk(int width, String format) {
+  @ParameterizedTest(name = "{0} answers 400: {1}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          width=63   | width must be an integer from 64 to 1200
+          width=1201 | width must be an integer from 64 to 1200
+          width=0    | width must be an integer from 64 to 1200
+          width=wide | width must be an integer
+          format=gif | format must be png, jpeg or webp
+          format=PNG | format must be png, jpeg or webp
+          """)
+  void thumbnailsInvalidValuesAnswer400WithAJsonBody(String query, String message) {
     web.get()
-        .uri("/documents/doc_1/thumbnails?width={w}&format={f}", width, format)
-        .exchange()
-        .expectStatus()
-        .isOk();
-
-    api.verify(
-        postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails"))
-            .withRequestBody(
-                equalToJson(
-                    "{\"thumbnails\": {\"width\": %d, \"format\": \"%s\"}}"
-                        .formatted(width, format))));
-  }
-
-  @ParameterizedTest(name = "width={0} format={1}")
-  @CsvSource({"63,png", "1201,png", "0,png", "wide,png", "240,gif", "240,PNG"})
-  void thumbnailsOutOfRangeValuesAnswer400WithAJsonBody(String width, String format) {
-    web.get()
-        .uri("/documents/doc_1/thumbnails?width={w}&format={f}", width, format)
+        .uri("/documents/doc_1/thumbnails?" + query)
         .exchange()
         .expectStatus()
         .isBadRequest()
         .expectHeader()
         .contentTypeCompatibleWith("application/json")
         .expectBody()
-        .jsonPath("$.code")
-        .isEqualTo("INVALID_PARAMETER")
-        .jsonPath("$.status")
-        .isEqualTo(400)
-        .jsonPath("$.message")
-        .isNotEmpty();
+        .json(
+            """
+            {"code": "VALIDATION_ERROR", "message": "%s", "status": 400, "requestId": null}
+            """
+                .formatted(message),
+            true);
 
     api.verify(0, postRequestedFor(urlPathEqualTo("/v1/documents/doc_1/thumbnails")));
   }

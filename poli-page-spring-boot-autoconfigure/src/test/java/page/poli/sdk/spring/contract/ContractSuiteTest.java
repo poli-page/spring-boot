@@ -96,7 +96,7 @@ class ContractSuiteTest {
           """)
   void aCaseCountsAsPassedOnlyWhenItsExpectationHolds(String expect, boolean passes)
       throws Throwable {
-    List<DynamicTest> tests = suite(contract(4, implCase("impl.one", expect)));
+    List<DynamicTest> tests = suite(contract(6, implCase("impl.one", expect)));
 
     if (passes) {
       assertThatCode(() -> run(tests.get(0))).doesNotThrowAnyException();
@@ -115,7 +115,7 @@ class ContractSuiteTest {
     List<DynamicTest> tests =
         suite(
             contract(
-                4,
+                6,
                 implCase("impl.one", ok),
                 "{\"id\": \"sdk.one\", \"kind\": \"sdk\"}",
                 implCase("impl.two", ok)));
@@ -140,7 +140,7 @@ class ContractSuiteTest {
 
   private static final String DEMO_CONTRACT =
       """
-      {"formatVersion": 4,
+      {"formatVersion": 6,
        "sdkMethods": [{"method": "render.pdf"}, {"method": "auth.whoami"}],
        "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf"},
                     "auth.whoami": {"method": "GET", "path": "/me"}}}
@@ -148,7 +148,7 @@ class ContractSuiteTest {
 
   private static final String DEMO_CONTRACT_ME =
       """
-      {"formatVersion": 4, "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
+      {"formatVersion": 6, "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
       """;
 
   @ParameterizedTest(name = "added {0}, dropped {1}: {2}")
@@ -232,6 +232,30 @@ class ContractSuiteTest {
     ContractSuite.run(repository, Map.of(), command.toArray(String[]::new));
   }
 
+  /** The routes the check script asks of the docs whatever the contract lists. */
+  private static final String FIXED_ROUTES = "\nPOST /render/file\nGET /errors/not-found\n";
+
+  /**
+   * A tag of a local stand-in for the contract mirror, as the pin line that names it: the check
+   * asks the mirror whether the pin's label tags the pinned commit.
+   */
+  private String mirrorPin(String label) throws Exception {
+    Path mirror = Files.createDirectories(dir.resolve("github/poli-page/api-contract"));
+    git(mirror, "init", "--quiet");
+    git(mirror, "commit", "--quiet", "--allow-empty", "-m", label);
+    git(mirror, "tag", label);
+    return ContractSuite.run(mirror, Map.of(), "git", "rev-parse", "HEAD").trim()
+        + " "
+        + label
+        + "\n";
+  }
+
+  /** Sends the repository's requests to GitHub to the stand-in. */
+  private void useMirror(Path repository) throws Exception {
+    String github = dir.resolve("github").toUri().toString();
+    git(repository, "config", "url." + github + ".insteadOf", "https://github.com/");
+  }
+
   /** A committed integration repository whose README and docs page hold these texts. */
   private Path repository(String readme, String page) throws Exception {
     Path repository = Files.createDirectory(dir.resolve("repository"));
@@ -239,11 +263,13 @@ class ContractSuiteTest {
     // The script takes a repository with an example-app folder for an integration.
     Files.writeString(
         Files.createDirectories(repository.resolve("example-app")).resolve("README.md"), "");
-    Files.writeString(repository.resolve("README.md"), readme);
-    Files.writeString(repository.resolve("docs/src/content/docs/api.mdx"), page);
-    Files.writeString(repository.resolve("api-contract.pin"), "a".repeat(40) + " v0.1.0\n");
-    Files.writeString(repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- First.\n");
+    Files.writeString(repository.resolve("README.md"), readme + FIXED_ROUTES);
+    Files.writeString(repository.resolve("docs/src/content/docs/api.mdx"), page + FIXED_ROUTES);
+    Files.writeString(repository.resolve("api-contract.pin"), mirrorPin("v0.1.0"));
+    Files.writeString(
+        repository.resolve("CHANGELOG.md"), "## [Unreleased]\n\n- Contract v0.1.\n");
     git(repository, "init", "--quiet");
+    useMirror(repository);
     git(repository, "add", "-A");
     git(repository, "commit", "--quiet", "-m", "one");
     git(repository, "commit", "--quiet", "--allow-empty", "-m", "two");
@@ -267,6 +293,7 @@ class ContractSuiteTest {
     if (shallow) {
       Path clone = dir.resolve("clone");
       git(dir, "clone", "--quiet", "--depth", "1", repository.toUri().toString(), clone.toString());
+      useMirror(clone);
       repository = clone;
     }
     Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
@@ -296,11 +323,11 @@ class ContractSuiteTest {
       throws Exception {
     Path repository = repository("GET /me", "GET /me");
     git(repository, "tag", "v0.1.0");
-    Files.writeString(repository.resolve("api-contract.pin"), "b".repeat(40) + " v0.2.0\n");
+    Files.writeString(repository.resolve("api-contract.pin"), mirrorPin("v0.2.0"));
     Files.writeString(
         repository.resolve("CHANGELOG.md"),
         "## [Unreleased]\n\n"
-            + (versionSection ? "## [0.2.0]\n\n- Second.\n\n" : "")
+            + (versionSection ? "## [0.2.0]\n\n- Contract v0.2.\n\n" : "")
             + "## [0.1.0]\n\n- First.\n");
     git(repository, "commit", "--quiet", "-a", "-m", "release");
     Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT_ME);
@@ -318,9 +345,9 @@ class ContractSuiteTest {
   @CsvSource(
       textBlock =
           """
-          2, impl,  unsupported contract formatVersion 2
-          4, other, unknown kind 'other'
-          4, sdk,   has no impl case
+          4, impl,  unsupported contract formatVersion 4
+          6, other, unknown kind 'other'
+          6, sdk,   has no impl case
           """)
   void anUnusableContractFails(int formatVersion, String kind, String message) throws IOException {
     String path = contract(formatVersion, "{\"id\": \"a.case\", \"kind\": \"" + kind + "\"}");

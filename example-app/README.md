@@ -25,7 +25,7 @@ export POLI_PAGE_API_KEY=pp_sandbox_…
 
 Both render the `getting-started` project's `welcome` template, which every organization has in `sandbox`; the key selects the environment and the input carries no version.
 
-Open the URL in a browser. Both apps serve the shared Poli Page demo explorer: pick a call, edit its fields, run it, and see the SDK call it makes (the handler's own code, listed in `static/demo-manifest.json` and checked by `DemoTest`) and its result. Calls that need a stored document stay locked until you run "Store". The MVC page offers `width` for thumbnails but not `format`, because the kit labels its default `jpeg` while the route defaults to `png`; pass `?format=` by hand. The calls:
+Open the URL in a browser. Both apps serve the shared Poli Page demo explorer: pick a call, edit its fields, run it, and see the SDK call it makes (the handler's own code, listed in `static/demo-manifest.json` and checked by `DemoTest`) and its result. Calls that need a stored document stay locked until you run "Store". The calls:
 
 1. **Render PDF (bytes)** — `GET /render/pdf`
 2. **Render PDF (streamed)** — `GET /render/stream`
@@ -51,7 +51,7 @@ In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `GET /r
 
 An unknown template answers the `404` `TEMPLATE_NOT_FOUND` payload. The download name stays `welcome.pdf` whatever the template, and `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts; the WebFlux app also accepts the `example.output-file` property to write somewhere else.
 
-`GET /documents/{id}/thumbnails` takes `width` (64 to 1200, default 240) and `format` (`png`, `jpeg` or `webp`, default `png`; the demo page labels its empty format "default (jpeg)", but leaving it empty sends nothing, so the route answers png). A value outside those answers `400` with a JSON body: `{code: INVALID_PARAMETER, status, message}` in the WebFlux app, `{status, parameter, message}` in the MVC app.
+`GET /documents/{id}/thumbnails` takes `width` (64 to 1200) and `format` (`png`, `jpeg` or `webp`). One left out or empty is not sent, so the API's default applies (`jpeg` for the format). A value outside those answers `400` with `{code: VALIDATION_ERROR, message, status, requestId: null}`.
 
 ```bash
 curl -o ada.pdf 'http://localhost:8080/render/pdf?name=Ada'

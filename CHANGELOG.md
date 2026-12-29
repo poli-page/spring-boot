@@ -6,8 +6,10 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 ### Changed
 
-- Requires `page.poli:sdk` 0.29.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
-- Contract tests run against the API contract v0.31.0 (contract format 4). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
+- Requires `page.poli:sdk` 0.32.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
+- **Breaking, from the SDK:** `ThumbnailOptions` no longer has `idempotencyKey` (accessor, builder method and the constructor's fifth argument). Delete the call: `documents().thumbnails` sends a key of its own, the same on every retry of a call.
+- The example apps' `GET /documents/{id}/thumbnails` no longer asks for a 240 px `png` by default: it sends only the `width` and `format` the query gives, so the API's defaults apply. A value it refuses answers `400` `{code: VALIDATION_ERROR, message, status, requestId}`, and the MVC app's demo page offers `format`.
+- Contract tests run against the API contract v0.32.0-dev.7 (contract format 6). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
 - Contract tests also check each example app's demo manifest against the contract's demo routes.
 - The README and the docs pages no longer hold Java or Kotlin of their own: they link to, or embed, files that the build compiles (the API reference lists most signatures as text). The contract tests also check that the README and the docs name every demo route of the contract.
 - The example apps' demo page "Get" call now requests `GET /documents/{id}`, which answers a `302` to the presigned PDF URL, instead of `GET /documents/{id}/raw`, which answers the descriptor.
