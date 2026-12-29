@@ -26,9 +26,6 @@ import page.poli.sdk.spring.web.PoliPageResponses;
 @RequestMapping("/documents")
 public class DocumentController {
 
-  private static final int MIN_WIDTH = 64;
-  private static final int MAX_WIDTH = 1200;
-
   private final PoliPageClient client;
   private final PoliPageResponses responses;
 
@@ -67,7 +64,7 @@ public class DocumentController {
   }
 
   /**
-   * Optional {@code width} ({@value #MIN_WIDTH} to {@value #MAX_WIDTH}) and {@code format} ({@code
+   * Optional {@code width} (an integer, whose bounds the API checks) and {@code format} ({@code
    * png}, {@code jpeg} or {@code webp}); one left out or empty is not sent, so the API's default
    * applies. Anything else answers 400 {@code VALIDATION_ERROR}.
    */
@@ -82,9 +79,6 @@ public class DocumentController {
         w = Integer.valueOf(width);
       } catch (NumberFormatException e) {
         return badRequest("width must be an integer");
-      }
-      if (w < MIN_WIDTH || w > MAX_WIDTH) {
-        return badRequest("width must be an integer from " + MIN_WIDTH + " to " + MAX_WIDTH);
       }
     }
     ThumbnailFormat f = null;

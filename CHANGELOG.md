@@ -6,6 +6,7 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 
 ### Changed
 
+- Example app: `GET /documents/{id}/thumbnails` sends any integer `width` to the API, which owns its bounds. It refused a width outside 64 to 1200, which the API accepts from 50 to 2000.
 - Requires `page.poli:sdk` 0.32.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
 - **Breaking, from the SDK:** `ThumbnailOptions` no longer has `idempotencyKey` (accessor, builder method and the constructor's fifth argument). Delete the call: `documents().thumbnails` sends a key of its own, the same on every retry of a call.
 - The example apps' `GET /documents/{id}/thumbnails` no longer asks for a 240 px `png` by default: it sends only the `width` and `format` the query gives, so the API's defaults apply. A value it refuses answers `400` `{code: VALIDATION_ERROR, message, status, requestId}`, and the MVC app's demo page offers `format`.

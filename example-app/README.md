@@ -51,7 +51,7 @@ In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `GET /r
 
 An unknown template answers the `404` `TEMPLATE_NOT_FOUND` payload. The download name stays `welcome.pdf` whatever the template, and `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts; the WebFlux app also accepts the `example.output-file` property to write somewhere else.
 
-`GET /documents/{id}/thumbnails` takes `width` (64 to 1200) and `format` (`png`, `jpeg` or `webp`). One left out or empty is not sent, so the API's default applies (`jpeg` for the format). A value outside those answers `400` with `{code: VALIDATION_ERROR, message, status, requestId: null}`.
+`GET /documents/{id}/thumbnails` takes `width` (an integer, whose bounds the API checks) and `format` (`png`, `jpeg` or `webp`). One left out or empty is not sent, so the API's default applies (`jpeg` for the format). A value outside those answers `400` with `{code: VALIDATION_ERROR, message, status, requestId: null}`.
 
 ```bash
 curl -o ada.pdf 'http://localhost:8080/render/pdf?name=Ada'

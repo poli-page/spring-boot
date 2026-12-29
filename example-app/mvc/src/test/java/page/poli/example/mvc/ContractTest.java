@@ -59,6 +59,11 @@ class ContractTest {
     ContractSuite.checkDocs();
   }
 
+  @Test
+  void sdkPinTestsThePinnedContract() throws Exception {
+    ContractSuite.checkPins();
+  }
+
   @TestFactory
   List<DynamicTest> implCases() {
     return ContractSuite.tests(

@@ -150,11 +150,10 @@ public final class ContractSuite {
    * Fails unless the repository's {@code README.md} and docs pages name every {@code implDemo}
    * route of the contract, {@code POST /render/file} and {@code GET /errors/not-found}, its
    * CHANGELOG has an "Unreleased" entry, or an entry for a version not tagged yet, naming the
-   * contract version when {@code api-contract.pin} moved since the last release, the pin's label
-   * tags the pinned commit on the contract mirror, and {@code sdk.pin}'s commit pins that same
-   * contract (both need the network to github.com). The check is {@code check-consumer.py docs},
-   * fetched and run as for {@link #checkDemoManifest(Path)}. It reads the release tags, so it first
-   * fetches the history and the tags of a shallow clone, and then also needs {@code git}.
+   * contract version when {@code api-contract.pin} moved since the last release. The check is
+   * {@code check-consumer.py docs}, fetched and run as for {@link #checkDemoManifest(Path)}. It
+   * reads the release tags, so it first fetches the history and the tags of a shallow clone, and
+   * then also needs {@code git}.
    *
    * @throws AssertionError listing each thing that is not documented
    * @throws IOException when a command cannot be started
@@ -179,6 +178,27 @@ public final class ContractSuite {
         "-I",
         checkScript().toString(),
         "docs");
+  }
+
+  /**
+   * Fails unless the pin's label tags the pinned commit on the contract mirror, and {@code
+   * sdk.pin}'s sdk-java commit pins that same contract. The check is {@code check-consumer.py
+   * pins}, fetched as for {@link #checkDemoManifest(Path)}; it also needs {@code git}.
+   *
+   * @throws AssertionError listing each pin that does not match
+   * @throws IOException when a command cannot be started
+   * @throws InterruptedException when interrupted while a command runs
+   */
+  public static void checkPins() throws IOException, InterruptedException {
+    run(
+        repositoryRoot(),
+        Map.of(),
+        "python3",
+        "-I",
+        checkScript().toString(),
+        "pins",
+        "--sdk",
+        "poli-page/sdk-java");
   }
 
   /** The script's URL at the commit that the pin's first line names, never at a tag or branch. */
