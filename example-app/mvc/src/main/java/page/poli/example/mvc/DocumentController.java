@@ -64,21 +64,21 @@ public class DocumentController {
   }
 
   /**
-   * Optional {@code width} (an integer, whose bounds the API checks) and {@code format} ({@code
+   * Optional {@code shortSide} (an integer, whose bounds the API checks) and {@code format} ({@code
    * png}, {@code jpeg} or {@code webp}); one left out or empty is not sent, so the API's default
    * applies. Anything else answers 400 {@code VALIDATION_ERROR}.
    */
   @GetMapping("/{id}/thumbnails")
   public ResponseEntity<?> thumbnails(
       @PathVariable String id,
-      @RequestParam(defaultValue = "") String width,
+      @RequestParam(defaultValue = "") String shortSide,
       @RequestParam(defaultValue = "") String format) {
-    Integer w = null;
-    if (!width.isEmpty()) {
+    Integer side = null;
+    if (!shortSide.isEmpty()) {
       try {
-        w = Integer.valueOf(width);
+        side = Integer.valueOf(shortSide);
       } catch (NumberFormatException e) {
-        return badRequest("width must be an integer");
+        return badRequest("shortSide must be an integer");
       }
     }
     ThumbnailFormat f = null;
@@ -95,7 +95,7 @@ public class DocumentController {
       }
     }
     ThumbnailOptions.Builder options = ThumbnailOptions.builder();
-    if (w != null) options.width(w);
+    if (side != null) options.shortSide(side);
     if (f != null) options.format(f);
     List<Thumbnail> thumbnails = client.documents().thumbnails(id, options.build());
     return ResponseEntity.ok(thumbnails);

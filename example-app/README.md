@@ -51,11 +51,11 @@ In both apps the render routes (`GET /render/pdf`, `GET /render/stream`, `GET /r
 
 An unknown template answers the `404` `TEMPLATE_NOT_FOUND` payload. The download name stays `welcome.pdf` whatever the template, and `POST /render/file` writes `example-app/output/welcome.pdf` under the project root, wherever `bootRun` starts; the WebFlux app also accepts the `example.output-file` property to write somewhere else.
 
-`GET /documents/{id}/thumbnails` takes `width` (an integer, whose bounds the API checks) and `format` (`png`, `jpeg` or `webp`). One left out or empty is not sent, so the API's default applies (`jpeg` for the format). A value outside those answers `400` with `{code: VALIDATION_ERROR, message, status, requestId: null}`.
+`GET /documents/{id}/thumbnails` takes `shortSide` (the short side of each page in pixels, an integer, whose bounds the API checks) and `format` (`png`, `jpeg` or `webp`). One left out or empty is not sent, so the API's default applies (`jpeg` for the format). A `shortSide` that is not an integer, or another `format`, answers `400` with `{code: VALIDATION_ERROR, message, status, requestId: null}`. A `shortSide` the API refuses answers the API's error in the same shape, with its `requestId`.
 
 ```bash
 curl -o ada.pdf 'http://localhost:8080/render/pdf?name=Ada'
-curl -s "http://localhost:8081/documents/$DOC/thumbnails?width=400&format=webp" | jq '.[0].contentType'
+curl -s "http://localhost:8081/documents/$DOC/thumbnails?shortSide=400&format=webp" | jq '.[0].contentType'
 ```
 
 ## Render-to-file demo (step 3)

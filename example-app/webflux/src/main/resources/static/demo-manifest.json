@@ -84,9 +84,9 @@
       "call": "documentsAsync().thumbnails()",
       "method": "GET",
       "route": "/documents/{id}/thumbnails",
-      "fields": ["width", "format"],
+      "fields": ["shortSide", "format"],
       "needsDocument": true,
-      "code": "ThumbnailOptions.Builder options = ThumbnailOptions.builder();\nif (w != null) options.width(w);\nif (f != null) options.format(f);\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options.build()))\n    .map(ResponseEntity::ok);"
+      "code": "ThumbnailOptions.Builder options = ThumbnailOptions.builder();\nif (side != null) options.shortSide(side);\nif (f != null) options.format(f);\nreturn Mono.fromFuture(client.documentsAsync().thumbnails(id, options.build()))\n    .map(ResponseEntity::ok);"
     },
     {
       "id": "documents-proof",
