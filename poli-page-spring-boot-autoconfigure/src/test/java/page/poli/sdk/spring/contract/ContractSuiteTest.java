@@ -130,20 +130,30 @@ class ContractSuiteTest {
         .hasMessageContaining("[impl.two]");
   }
 
-  /** A demo manifest is checked on its calls only: these are the ones DEMO_CONTRACT asks for. */
+  /** The demo manifest DEMO_CONTRACT asks for, whichever contract version checks it. */
   private static final List<String> DEMO_CALLS =
       List.of(
-          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/render/pdf\"}",
-          "{\"call\": \"authAsync().whoami()\", \"method\": \"GET\", \"route\": \"/me\"}",
-          "{\"call\": \"renderToFile()\", \"method\": \"POST\", \"route\": \"/render/file\"}",
-          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/errors/not-found\"}");
+          """
+          {"call": "render().pdf()", "method": "GET", "route": "/render/pdf",
+           "group": "Render", "fields": ["project"]}""",
+          """
+          {"call": "authAsync().whoami()", "method": "GET", "route": "/me",
+           "group": "Identity", "fields": []}""",
+          """
+          {"call": "renderToFile()", "method": "POST", "route": "/render/file",
+           "group": "Render", "fields": ["project", "template", "name"]}""",
+          """
+          {"call": "render().pdf()", "method": "GET", "route": "/errors/not-found",
+           "group": "Errors", "fields": []}""");
 
   private static final String DEMO_CONTRACT =
       """
       {"formatVersion": 6,
        "sdkMethods": [{"method": "render.pdf"}, {"method": "auth.whoami"}],
-       "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf"},
-                    "auth.whoami": {"method": "GET", "path": "/me"}}}
+       "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf",
+                                   "group": "Render", "fields": ["project"]},
+                    "auth.whoami": {"method": "GET", "path": "/me",
+                                    "group": "Identity", "fields": []}}}
       """;
 
   private static final String DEMO_CONTRACT_ME =
