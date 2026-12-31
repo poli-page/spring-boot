@@ -373,11 +373,11 @@ class DemoTest {
       delimiter = '|',
       textBlock =
           """
-          ''                      | {}
-          ?width=&format=         | {}
-          ?width=1                | {"thumbnails": {"width": 1}}
-          ?width=9999&format=webp | {"thumbnails": {"width": 9999, "format": "webp"}}
-          ?format=jpeg            | {"thumbnails": {"format": "jpeg"}}
+          ''                          | {}
+          ?shortSide=&format=         | {}
+          ?shortSide=1                | {"thumbnails": {"shortSide": 1}}
+          ?shortSide=9999&format=webp | {"thumbnails": {"shortSide": 9999, "format": "webp"}}
+          ?format=jpeg                | {"thumbnails": {"format": "jpeg"}}
           """)
   void thumbnailsSendTheSdkOnlyTheOptionsTheQueryGives(String query, String sent) {
     stubThumbnails();
@@ -397,7 +397,7 @@ class DemoTest {
       delimiter = '|',
       textBlock =
           """
-          width=wide | width must be an integer
+          shortSide=wide | shortSide must be an integer
           format=gif | format must be png, jpeg or webp
           format=PNG | format must be png, jpeg or webp
           """)
