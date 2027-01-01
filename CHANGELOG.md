@@ -7,12 +7,12 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 ### Changed
 
 - Example app: `GET /documents/{id}/thumbnails` takes `shortSide`, the short side of each page in pixels, instead of `width`, which it no longer reads. It sends any integer to the API, which owns its bounds (50 to 2000); it refused a width outside 64 to 1200.
-- Requires `page.poli:sdk` 0.32.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
+- Requires `page.poli:sdk` 0.33.0 (was 0.17.0), built from the sdk-java commit in `sdk.pin` until it is on Maven Central. The SDK adds the error codes `PROJECT_ROLE_REQUIRED`, `PROJECT_ACCESS_REQUIRES_PRO`, `PROOF_NOT_AVAILABLE`, `PROOF_SIGNING_UNAVAILABLE` and `UNSUPPORTED_FEATURE`, and the document-integrity API (`documents().proof(...)`, `documents().verify(...)`, `documents().verifyBytes(...)`, `documents().verifyFile(...)`).
 - **Breaking, from the SDK:** `ThumbnailOptions` no longer has `idempotencyKey` (accessor, builder method and the constructor's last argument). Delete the call: `documents().thumbnails` sends a key of its own, the same on every retry of a call.
 - **Breaking, from the SDK:** the `ThumbnailOptions` constructor is now `(shortSide, width, format, quality, pages)`. Use the builder.
 - Deprecated, from the SDK: `width` on `ThumbnailOptions` is the former name of `shortSide`. It is still sent, but the API refuses both together. The compiler warns on it: use `shortSide`.
 - The example apps' `GET /documents/{id}/thumbnails` no longer asks for a 240 px `png` by default: it sends only the `shortSide` and `format` the query gives, so the API's defaults apply. A value it refuses answers `400` `{code: VALIDATION_ERROR, message, status, requestId}`, and the MVC app's demo page offers `format`.
-- Contract tests run against the API contract v0.32.0 (contract format 6). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
+- Contract tests run against the API contract v0.33.0-dev.2 (contract format 6). Every `impl` case must pass: the skip list is gone, and the tests fail without `POLI_CONTRACT`.
 - Contract tests also check each example app's demo manifest against the contract's demo routes.
 - The README and the docs pages no longer hold Java or Kotlin of their own: they link to, or embed, files that the build compiles (the API reference lists most signatures as text). The contract tests also check that the README and the docs name every demo route of the contract.
 - The example apps' demo page "Get" call now requests `GET /documents/{id}`, which answers a `302` to the presigned PDF URL, instead of `GET /documents/{id}/raw`, which answers the descriptor.
@@ -20,6 +20,7 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 ### Added
 
 - From the SDK: `ThumbnailOptions.shortSide`, the short side of each page in pixels, whatever its orientation.
+- From the API contract: the diagnostic kinds `ignored-attribute` and `ignored-style`, which the SDK's `diagnostics()` returns unchanged.
 - The docs list the two new 403 codes, both surfaced as `PoliPageAuthException` and not retried: `PROJECT_ROLE_REQUIRED` (the caller's role on a restricted project is too low; the body names `requiredRole`) and `PROJECT_ACCESS_REQUIRES_PRO` (project-level access needs the Pro plan). They also say that `IO_ERROR` covers `documents().verifyFile(...)` failing to read the file.
 - The docs list the new 422 code `UNSUPPORTED_FEATURE`, on a render, a preview and `documents().thumbnails`: the document uses something the renderer does not support, named in the message. It is surfaced as `PoliPageValidationException` and not retried.
 - `PoliPageDocumentModule`: a descriptor's `deleteAfter` is written as the API writes it, with milliseconds (`2026-10-06T09:45:22.000Z`).
