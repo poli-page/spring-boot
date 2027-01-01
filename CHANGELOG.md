@@ -20,7 +20,7 @@ All notable changes to `page.poli:poli-page-spring-boot-starter` (and the siblin
 ### Added
 
 - From the SDK: `ThumbnailOptions.shortSide`, the short side of each page in pixels, whatever its orientation.
-- From the API contract: the diagnostic kinds `ignored-attribute` and `ignored-style`, which the SDK's `diagnostics()` returns unchanged.
+- From the SDK: `DocumentDescriptor.diagnostics()`, the list of what a render did without failing, each a `Diagnostic` with a `kind`, a `message`, an `elementId` and a `path`. Its kinds include `ignored-attribute` and `ignored-style`, added by the API contract.
 - The docs list the two new 403 codes, both surfaced as `PoliPageAuthException` and not retried: `PROJECT_ROLE_REQUIRED` (the caller's role on a restricted project is too low; the body names `requiredRole`) and `PROJECT_ACCESS_REQUIRES_PRO` (project-level access needs the Pro plan). They also say that `IO_ERROR` covers `documents().verifyFile(...)` failing to read the file.
 - The docs list the new 422 code `UNSUPPORTED_FEATURE`, on a render, a preview and `documents().thumbnails`: the document uses something the renderer does not support, named in the message. It is surfaced as `PoliPageValidationException` and not retried.
 - `PoliPageDocumentModule`: a descriptor's `deleteAfter` is written as the API writes it, with milliseconds (`2026-10-06T09:45:22.000Z`).
