@@ -33,8 +33,9 @@ import page.poli.sdk.spring.TestKeys;
  * api-contract.pin} names). Without it the suite fails. Every {@code impl} case must pass: the last
  * test compares the ids that passed with the contract's {@code impl} ids.
  *
- * <p>{@link #checkDemoManifest(Path)} holds an app's demo manifest to the contract's demo routes,
- * and {@link #checkDocs()} holds the repository's documentation to them.
+ * <p>{@link #checkDemoManifest(Path)} holds an app's demo manifest to the contract's demo routes
+ * and the repository's demo kits to the contract's, and {@link #checkDocs()} holds the repository's
+ * documentation to them.
  */
 public final class ContractSuite {
 
@@ -119,10 +120,11 @@ public final class ContractSuite {
 
   /**
    * Fails unless the demo manifest makes exactly the contract's demo calls, both ways: its {@code
-   * implDemo} routes, the file helper's and {@code GET /errors/not-found}. The check is the
-   * contract repository's {@code check-consumer.py manifest}, downloaded at the commit {@code
-   * api-contract.pin} names and run against the contract at {@code POLI_CONTRACT}. It needs {@code
-   * curl}, {@code python3} and the network.
+   * implDemo} routes, the file helper's and {@code GET /errors/not-found}, each with its group and
+   * fields, and every {@code poli-demo/} directory git tracks holds the contract's demo kit. The
+   * check is the contract repository's {@code check-consumer.py manifest}, downloaded at the commit
+   * {@code api-contract.pin} names and run against the contract at {@code POLI_CONTRACT}. It needs
+   * {@code curl}, {@code python3}, {@code git} and the network.
    *
    * @param manifest the app's {@code demo-manifest.json}
    * @throws AssertionError listing each call that is missing or not in the contract
