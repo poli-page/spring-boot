@@ -133,17 +133,31 @@ class ContractSuiteTest {
   /** A demo manifest is checked on its calls only: these are the ones DEMO_CONTRACT asks for. */
   private static final List<String> DEMO_CALLS =
       List.of(
-          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/render/pdf\"}",
-          "{\"call\": \"authAsync().whoami()\", \"method\": \"GET\", \"route\": \"/me\"}",
-          "{\"call\": \"renderToFile()\", \"method\": \"POST\", \"route\": \"/render/file\"}",
-          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"/errors/not-found\"}");
+          demoCall("render().pdf()", "GET", "/render/pdf", "Render", "\"template\""),
+          demoCall("authAsync().whoami()", "GET", "/me", "Identity", ""),
+          demoCall(
+              "renderToFile()",
+              "POST",
+              "/render/file",
+              "Render",
+              "\"project\", \"template\", \"name\""),
+          demoCall("render().pdf()", "GET", "/errors/not-found", "Errors", ""));
+
+  private static String demoCall(
+      String call, String method, String route, String group, String fields) {
+    return """
+        {"call": "%s", "method": "%s", "route": "%s", "group": "%s", "fields": [%s]}"""
+        .formatted(call, method, route, group, fields);
+  }
 
   private static final String DEMO_CONTRACT =
       """
       {"formatVersion": 6,
        "sdkMethods": [{"method": "render.pdf"}, {"method": "auth.whoami"}],
-       "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf"},
-                    "auth.whoami": {"method": "GET", "path": "/me"}}}
+       "implDemo": {"render.pdf": {"method": "GET", "path": "/render/pdf",
+                                   "group": "Render", "fields": ["template"]},
+                    "auth.whoami": {"method": "GET", "path": "/me",
+                                    "group": "Identity", "fields": []}}}
       """;
 
   private static final String DEMO_CONTRACT_ME =
@@ -152,25 +166,29 @@ class ContractSuiteTest {
        "implDemo": {"auth.whoami": {"method": "GET", "path": "/me"}}}
       """;
 
-  @ParameterizedTest(name = "added {0}, dropped {1}: {2}")
+  @ParameterizedTest(name = "added {0}, dropped {1}, {2} becomes {3}: {4}")
   @CsvSource(
+      delimiter = '|',
       nullValues = "null",
       textBlock =
           """
-          null,   null, null
-          /extra, null, GET /extra
-          null,   /me,  GET /me
+          null   | null | null         | null        | null
+          /extra | null | null         | null        | GET /extra
+          null   | /me  | null         | null        | GET /me
+          null   | null | "Identity"   | "Documents" | group is "Documents", not "Identity"
+          null   | null | ["template"] | ["width"]   | fields is ["width"], not ["template"]
           """)
   void aDemoManifestMustMakeExactlyTheContractsDemoCalls(
-      String added, String dropped, String problem) throws Exception {
+      String added, String dropped, String from, String to, String problem) throws Exception {
     List<String> calls = new ArrayList<>(DEMO_CALLS);
     if (added != null) {
-      calls.add(
-          "{\"call\": \"render().pdf()\", \"method\": \"GET\", \"route\": \"%s\"}"
-              .formatted(added));
+      calls.add(demoCall("render().pdf()", "GET", added, "Render", ""));
     }
     if (dropped != null) {
       calls.removeIf(call -> call.contains("\"" + dropped + "\""));
+    }
+    if (from != null) {
+      calls.replaceAll(call -> call.replace(from, to));
     }
     Path contract = Files.writeString(dir.resolve("contract.json"), DEMO_CONTRACT);
     Path manifest =
