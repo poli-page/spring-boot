@@ -127,7 +127,7 @@ public final class ContractSuite {
    * {@code curl}, {@code python3}, {@code git} and the network.
    *
    * @param manifest the app's {@code demo-manifest.json}
-   * @throws AssertionError listing each call that is missing or not in the contract
+   * @throws AssertionError listing each call or demo kit that does not match the contract
    * @throws IOException when a command cannot be started
    * @throws InterruptedException when interrupted while a command runs
    */
